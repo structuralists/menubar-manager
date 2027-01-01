@@ -443,8 +443,7 @@ extension FrostBarController {
         guard let click = interceptedClick else { return }
         interceptedClick = nil
         guard frostIconFrames.contains(where: { $0.contains(click.location) }) else { return }
-        let screen = NSScreen.screens.first { NSMouseInRect(click.location, $0.frame, false) }
-        app.sections.replayIconClick(context: click.isContextClick, option: click.option, screen: screen)
+        app.sections.replayIconClick(context: click.isContextClick, option: click.option)
     }
 
     /// Window IDs per section, left to right (to check an item went back to its exact slot).

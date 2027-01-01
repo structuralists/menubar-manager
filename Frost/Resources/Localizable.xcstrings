@@ -142,16 +142,6 @@
         }
       }
     },
-    "%lld sec" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 秒"
-          }
-        }
-      }
-    },
     "About" : {
       "comment" : "Settings tab",
       "localizations" : {
@@ -193,6 +183,16 @@
         }
       }
     },
+    "All icons are visible for now. Open the layout editor and drag the ones you don’t need to see to Hidden." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前所有图标都可见。打开布局编辑器，把不需要看到的图标拖进「隐藏」分区。"
+          }
+        }
+      }
+    },
     "Allow Menubar Manager to launch at login in System Settings." : {
       "localizations" : {
         "zh-Hans" : {
@@ -230,27 +230,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "排布图标…"
-          }
-        }
-      }
-    },
-    "Automatic" : {
-      "comment" : "Display mode",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动"
-          }
-        }
-      }
-    },
-    "Automatically rehide" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动收起"
           }
         }
       }
@@ -469,26 +448,6 @@
         }
       }
     },
-    "Existing icons start out in the Hidden section. Open the layout editor and drag the ones you use often back to Visible." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "现有图标默认都在「隐藏」分区。打开布局编辑器，把常用的图标拖回「可见」分区。"
-          }
-        }
-      }
-    },
-    "Existing icons stay in Always Hidden until Accessibility is granted, then move to Hidden automatically." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "授予辅助功能权限前，现有图标暂留「始终隐藏」，授权后自动移到「隐藏」。"
-          }
-        }
-      }
-    },
     "General" : {
       "localizations" : {
         "zh-Hans" : {
@@ -550,26 +509,6 @@
         }
       }
     },
-    "Hidden icons appear in a panel below the menu bar." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐藏的图标显示在菜单栏下方的面板中。"
-          }
-        }
-      }
-    },
-    "Hidden icons expand in the menu bar." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐藏的图标在菜单栏内展开。"
-          }
-        }
-      }
-    },
     "Hide Menubar Manager" : {
       "localizations" : {
         "zh-Hans" : {
@@ -590,42 +529,12 @@
         }
       }
     },
-    "Hides icons again after a delay, or when you click elsewhere." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "经过一段时间或点击其他位置后，再次隐藏图标。"
-          }
-        }
-      }
-    },
-    "Hides icons shortly after a menu you opened closes, or after you switch apps." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开的菜单关闭或切换 App 后，稍候片刻即隐藏图标。"
-          }
-        }
-      }
-    },
     "Hiding and showing icons doesn’t require any permissions." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐藏与显示图标不需要任何权限。"
-          }
-        }
-      }
-    },
-    "Hiding icons needs no permissions" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐藏与显示图标不需要任何权限"
           }
         }
       }
@@ -648,17 +557,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法移动图标"
-          }
-        }
-      }
-    },
-    "In Menu Bar" : {
-      "comment" : "Display mode",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "菜单栏内"
           }
         }
       }
@@ -1075,26 +973,6 @@
         }
       }
     },
-    "Rehide delay" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收起延时"
-          }
-        }
-      }
-    },
-    "Rehide when you’re done" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用完即收起"
-          }
-        }
-      }
-    },
     "Relaunch" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1227,16 +1105,6 @@
         }
       }
     },
-    "Show hidden icons" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "显示方式"
-          }
-        }
-      }
-    },
     "Show more icons" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1287,32 +1155,12 @@
         }
       }
     },
-    "The Icon Bar needs access under Privacy & Security → System & App Protection Override. Until it’s granted, hidden icons expand in the menu bar." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图标栏需要在「隐私与安全性」→「系统与 App 保护覆盖」中授权。在授权前，隐藏图标会在菜单栏中展开。"
-          }
-        }
-      }
-    },
     "The Icon Bar needs the Accessibility permission." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "图标栏 需要辅助功能权限。"
-          }
-        }
-      }
-    },
-    "The Icon Bar needs the Accessibility permission. Until it’s granted, hidden icons expand in the menu bar." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "图标栏 需要辅助功能权限；授权之前，隐藏的图标会在菜单栏内展开。"
           }
         }
       }
@@ -1426,16 +1274,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用于在分区之间移动图标，以及在 图标栏 中点击图标。"
-          }
-        }
-      }
-    },
-    "Uses the Icon Bar on displays with a notch, the menu bar elsewhere." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刘海屏使用 图标栏，其他屏幕在菜单栏内展开。"
           }
         }
       }

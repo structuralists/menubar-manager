@@ -40,8 +40,6 @@ final class AppModel {
     /// AppDelegate.
     @ObservationIgnored var yieldLayoutEditor: () -> Void = {}
 
-    @ObservationIgnored private var opportunisticCapture: Task<Void, Never>?
-
     /// Items behind the notch and when to capture them in the background (`FrostBarController+ObscuredCapture`).
     @ObservationIgnored var obscuredCapture = ObscuredCapturePolicy(launchedAt: .now)
     /// Called when items behind the notch may need a capture the background loop doesn't account for
@@ -90,8 +88,7 @@ final class AppModel {
         // macOS 27 has no per-item windows and no `0x33` routing, so a move ⌘-drags the item itself from its own
         // verified center (`ItemMover.Mechanism.directOnTarget`); the order and geometry come from Accessibility.
         mover.mechanism = backend == .accessibility ? .directOnTarget : .windowIDRouting
-        sections = SectionController(preferences: preferences, permissions: permissions, scanner: scanner,
-                                     backend: backend)
+        sections = SectionController(permissions: permissions, scanner: scanner, backend: backend)
         presence = UserPresenceMonitor()
         // The window-based new-item placement and section keeping are 26-only. On 27 the same memory backs
         // user-requested layout moves, recovery of Frost's interrupted forwards, moving relaunched icons back into
@@ -197,27 +194,6 @@ final class AppModel {
     /// Opens the settings window. A nil `tab` keeps the window's current (or initial) tab.
     func openSettings(tab: SettingsTab? = nil) {
         showSettings(tab)
-    }
-
-    /// Called once the Hidden section has expanded in place (not a temporary Frost Bar expansion) and settled: captures
-    /// the hidden items while they are on screen (also writing the disk cache) so the Frost Bar does not have to expand
-    /// them temporarily later. Skipped while a move is in progress, while editing, or while a menu is open (an icon may
-    /// be drawn highlighted). Items that don't fit are recorded for the background capture (`noteExpandedScan`).
-    func captureNaturallyVisibleItems() {
-        guard !mover.isBusy, !sections.isEditing, sections.state != .collapsed else { return }
-        // Fully expanded, every item should be on screen; expanded, the Always Hidden items are pushed out by their
-        // separator, so only items under the notch count.
-        noteExpandedScan(expected: sections.state == .expandedAll ? Set(scanner.items.map(\.windowID)) : nil)
-        guard opportunisticCapture == nil, permissions.canCaptureImages, !ItemClicker.isMenuOnScreen() else { return }
-        let layout = layout
-        let shown = layout[.hidden, default: []]
-            + (sections.state == .expandedAll ? layout[.alwaysHidden, default: []] : [])
-        let targets = shown.filter(\.isOnScreen)
-        guard !targets.isEmpty else { return }
-        opportunisticCapture = Task { [weak self] in
-            await self?.capturer.capture(targets)
-            self?.opportunisticCapture = nil
-        }
     }
 
     func start() {

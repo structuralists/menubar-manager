@@ -32,23 +32,6 @@ import Testing
         #expect(!none.suggestsScreenRecording)
     }
 
-    @Test func automaticUsesTheFrostBarOnNotchedDisplaysWithAccessibilityAlone() {
-        #expect(DisplayMode.automatic.effective(hasNotch: true, capabilities: accessibilityOnly) == .frostBar)
-        #expect(DisplayMode.automatic.effective(hasNotch: false, capabilities: accessibilityOnly) == .inline)
-        #expect(DisplayMode.frostBar.effective(hasNotch: false, capabilities: accessibilityOnly) == .frostBar)
-    }
-
-    @Test func withoutAccessibilityHiddenIconsExpandInPlace() {
-        for mode in DisplayMode.allCases {
-            #expect(mode.effective(hasNotch: true, capabilities: none) == .inline)
-            #expect(mode.effective(hasNotch: true, capabilities: screenRecordingOnly) == .inline)
-        }
-    }
-
-    @Test func inlineStaysInline() {
-        #expect(DisplayMode.inline.effective(hasNotch: true, capabilities: all) == .inline)
-    }
-
     /// A macOS version where Frost has no captures (`MenuBarBackend`): a Screen Recording grant must not turn the
     /// capture and live-refresh paths on, and the UI must not suggest granting it either. This is the rule that was
     /// documented but not enforced until the capability itself carried it.
@@ -58,8 +41,6 @@ import Testing
         #expect(!granted.canCaptureImages)
         #expect(!granted.canLiveRefresh)
         #expect(!granted.suggestsScreenRecording)
-        // Everything else still works: hiding, showing and moving never needed Screen Recording.
-        #expect(granted.canManageItems)
     }
 
     /// The same permissions where captures *are* supported behave as before.
