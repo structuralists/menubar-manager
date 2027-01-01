@@ -55,6 +55,9 @@ final class UpdateController {
             guard let updater = controller?.updater, updatesAutomatically != oldValue else { return }
             updater.automaticallyChecksForUpdates = updatesAutomatically
             updater.automaticallyDownloadsUpdates = updatesAutomatically
+            // An update that is already waiting is not relaunched into after this is turned off. Sparkle still
+            // installs it when the app quits.
+            if updatesAutomatically { installWhenIdle() } else { pendingInstall?.cancel() }
         }
     }
 
@@ -67,7 +70,10 @@ final class UpdateController {
         let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: updaterDelegate,
                                                       userDriverDelegate: userDriverDelegate)
         self.controller = controller
-        updaterDelegate.onReadyToInstall = { [weak self] install in self?.installWhenIdle(install) }
+        updaterDelegate.onReadyToInstall = { [weak self] install in
+            self?.readyInstall = install
+            self?.installWhenIdle()
+        }
         updatesAutomatically = controller.updater.automaticallyChecksForUpdates
             && controller.updater.automaticallyDownloadsUpdates
         canCheckForUpdates = controller.updater.canCheckForUpdates
@@ -92,10 +98,13 @@ final class UpdateController {
     }
 
     @ObservationIgnored private var pendingInstall: Task<Void, Never>?
+    /// Installs the update that is downloaded and ready, and relaunches.
+    @ObservationIgnored private var readyInstall: (() -> Void)?
 
     /// Installs and relaunches once nothing would be cut off. If the app quits first, Sparkle installs the update then.
-    private func installWhenIdle(_ install: @escaping () -> Void) {
+    private func installWhenIdle() {
         pendingInstall?.cancel()
+        guard updatesAutomatically, let install = readyInstall else { return }
         pendingInstall = Task { [weak self] in
             while let self, !AppUpdates.mayRelaunch(self.activity()) {
                 do { try await Task.sleep(for: Self.idlePoll) } catch { return }

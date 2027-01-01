@@ -40,6 +40,13 @@ jobs:
           # The version and the build number come from the tags and the commit count.
           fetch-depth: 0
       - run: scripts/bundle.sh
+      - name: The app starts and keeps running
+        run: |
+          app="build/Menubar Manager.app/Contents/MacOS/menubar-manager"
+          "$app" --check-launch
+          "$app" &
+          sleep 10
+          kill $!
 
   lint:
     name: Lint

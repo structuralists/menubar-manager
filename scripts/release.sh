@@ -67,7 +67,12 @@ if [[ "$VERSION" == "--check" ]]; then
   CHECK_ONLY=true
   [[ $# -eq 1 ]] || usage
 else
-  [[ "${2:-}" == "--dry-run" ]] && DRY_RUN=true
+  # Anything else is refused, so that a mistyped --dry-run never publishes.
+  case "$#:${2:-}" in
+    1:) ;;
+    2:--dry-run) DRY_RUN=true ;;
+    *) usage ;;
+  esac
   [[ "$VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || usage
 fi
 
@@ -241,6 +246,8 @@ MENUBAR_MANAGER_PUBLIC_KEY="$PUBLIC_KEY" \
   ./scripts/bundle.sh
 
 APP="build/Menubar Manager.app"
+# Loads the app and its frameworks as signed, and exits before it touches the menu bar.
+"$APP/Contents/MacOS/menubar-manager" --check-launch || fail "the built app does not start"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
