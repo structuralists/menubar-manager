@@ -1,8 +1,8 @@
-#!/bin/zsh
+#!/usr/bin/env bash
 # Builds the probe once, starts it as an app of its own and prints what it found. See probe.swift.
 # Run it, grant it "Device Control and Data Access" when macOS asks, and run it again. `run.sh clean` removes it.
 set -eu
-here=${0:A:h}
+here="$(cd "$(dirname "$0")" && pwd)"
 work=$HOME/Library/Caches/menubar-manager-order-table-probe
 app="$work/Order Table Probe.app"
 result="$work/result.txt"
@@ -30,5 +30,12 @@ fi
 rm -f "$result"
 csrutil status
 open "$app" --args "$result"
-for _ in {1..600}; do [[ -s $result ]] && break; sleep 0.1; done
-[[ -s $result ]] && cat "$result" || { echo "no result within a minute"; exit 1; }
+for _ in {1..600}; do
+  [[ -s $result ]] && break
+  sleep 0.1
+done
+if [[ ! -s $result ]]; then
+  echo "no result within a minute"
+  exit 1
+fi
+cat "$result"
