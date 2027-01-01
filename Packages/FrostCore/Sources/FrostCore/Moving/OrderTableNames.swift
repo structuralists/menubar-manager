@@ -47,16 +47,21 @@ public final class OrderTableNames {
         })
     }
 
+    private func isUnclear(_ identity: ItemIdentity) -> Bool {
+        entries[Self.storageName(identity)].map(doubtful.contains) ?? true
+    }
+
     /// Pairs icons with entries when the table was just written by macOS. Call it after every read of the bar.
     public func learn(from items: [MenuBarItem], table: [String: Double]) {
         for (pid, drawn) in Dictionary(grouping: items.filter { $0.frame.width > 0 }, by: \.pid) {
-            guard let pid, drawn.contains(where: { $0.identity.map { entries[Self.storageName($0)] == nil } ?? false })
+            guard let pid, drawn.contains(where: { $0.identity.map { isUnclear($0) } ?? false })
             else { continue }
             let own = MenuBarOrderTable.entries(ofProcess: pid, in: table)
             for (id, entry) in Self.match(drawn, entries: own, among: items, table: table) {
                 guard let identity = drawn.first(where: { $0.windowID == id })?.identity,
                       drawn.filter({ $0.identity == identity }).count == 1 else { continue }
                 entries[Self.storageName(identity)] = entry
+                doubtful.remove(entry)
                 FrostLog.mover.notice("order table: \(entry, privacy: .public) belongs to item \(id, privacy: .public)")
             }
         }
@@ -65,7 +70,16 @@ public final class OrderTableNames {
         }
     }
 
-    /// An entry turned out to belong to something else.
+    /// Entries that didn't move their icon although macOS applies the table: paired again when it next can be.
+    private var doubtful: Set<String> = []
+
+    /// The pairs known so far, for noticing a new one.
+    public var known: [String: String] { entries }
+
+    /// An entry didn't move its icon, and nothing else either. It is kept until the icon's place shows another one.
+    func doubt(_ entry: String) { doubtful.insert(entry) }
+
+    /// An entry turned out to belong to something else: another icon moved.
     func forget(_ entry: String) {
         entries = entries.filter { $0.value != entry }
         defaults.set(entries, forKey: Self.storageKey)
