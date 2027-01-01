@@ -11,6 +11,16 @@ public enum FrostControlLocator {
     public static let hiddenSeparatorTitle = "MenubarManagerHiddenSeparator"
     public static let alwaysHiddenSeparatorTitle = "MenubarManagerAlwaysHiddenSeparator"
 
+    /// The dividers' names on macOS 27, where each has a second item beside it (`pairSuffix`).
+    public static let accessibilityHiddenTitle = "MenubarManager.HiddenDivider"
+    public static let accessibilityAlwaysHiddenTitle = "MenubarManager.AlwaysHiddenDivider"
+    public static let pairSuffix = ".Pair"
+
+    /// The names of all the app's own items on macOS 27.
+    static let accessibilityTitles = [accessibilityHiddenTitle, accessibilityHiddenTitle + pairSuffix,
+                                      accessibilityAlwaysHiddenTitle, accessibilityAlwaysHiddenTitle + pairSuffix,
+                                      iconTitle]
+
     /// Frame match tolerance: midX and width both within ±2 pt.
     public static let tolerance: CGFloat = 2
 

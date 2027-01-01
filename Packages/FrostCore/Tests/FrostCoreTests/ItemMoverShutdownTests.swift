@@ -74,12 +74,14 @@ import CoreGraphics
     }
 
     @Test func waitUntilIdleGivesUpAfterTheTimeout() async throws {
+        // Runs until it is cancelled, so a slow machine can't finish it before the wait gives up.
         let running = Task { @MainActor in
-            try await mover.transaction { try await Task.sleep(for: .milliseconds(300)) }
+            try await mover.transaction { try await Task.sleep(for: .seconds(600)) }
         }
         await Task.yield()
         #expect(!(await mover.waitUntilIdle(timeout: .milliseconds(20), poll: .milliseconds(5))))
-        try await running.value
+        running.cancel()
+        _ = await running.result
     }
 
     @Test func syntheticEventGateTracksPostsInFlight() {

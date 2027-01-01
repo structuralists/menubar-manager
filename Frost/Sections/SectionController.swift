@@ -94,8 +94,8 @@ final class SectionController {
     static let iconAutosaveName = FrostControlLocator.iconTitle
     static let hiddenAutosaveName = FrostControlLocator.hiddenSeparatorTitle
     static let alwaysHiddenAutosaveName = FrostControlLocator.alwaysHiddenSeparatorTitle
-    static let accessibilityHiddenAutosaveName = "MenubarManager.HiddenDivider"
-    static let accessibilityAlwaysHiddenAutosaveName = "MenubarManager.AlwaysHiddenDivider"
+    static let accessibilityHiddenAutosaveName = FrostControlLocator.accessibilityHiddenTitle
+    static let accessibilityAlwaysHiddenAutosaveName = FrostControlLocator.accessibilityAlwaysHiddenTitle
 
     var iconName: String { Self.iconAutosaveName }
     var hiddenName: String {
@@ -1485,7 +1485,7 @@ private final class SeparatorItem {
     init(autosaveName: String, backend: MenuBarBackend = .windowList, paired: Bool = true,
          initialLength: CGFloat? = nil) {
         self.backend = backend
-        companionName = backend == .accessibility && paired ? autosaveName + ".Pair" : nil
+        companionName = backend == .accessibility && paired ? autosaveName + FrostControlLocator.pairSuffix : nil
         companion = companionName.map { SeparatorItem(autosaveName: $0, backend: backend, paired: false) }
         let startLength = initialLength ?? (backend == .accessibility ? Self.lineLength : Self.pushOutLength)
         collapseWidth = backend == .accessibility ? Self.lineLength : (startLength > 0 ? startLength : Self.pushOutLength)
