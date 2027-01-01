@@ -366,8 +366,8 @@ final class SectionController {
                 FrostLog.sections.notice("\(name, privacy: .public) is already in place")
                 return true
             }
-            let request = target + placementCorrection
-            guard let landed = await dragOwnItem(named: name, toX: request, in: model) else { return false }
+            let request = target
+            guard let landed = await placeByTable(named: name, anchor: anchor) else { return false }
             placementCorrection = target - landed
             FrostLog.sections.notice("""
                 placing \(name, privacy: .public): asked for x \(Int(request), privacy: .public), landed at \
@@ -375,6 +375,31 @@ final class SectionController {
                 """)
         }
         return placementIsSatisfied(itemID: ownID(name), anchor: anchor)
+    }
+
+    /// Prototype: puts one of Frost's own items beside its anchor through the system's order table, without a drag.
+    private func placeByTable(named name: String, anchor: PlacementAnchor) async -> CGFloat? {
+        guard let table = MenuBarOrderTable.read(), let id = placementTargetID(of: anchor),
+              let itemKey = MenuBarOrderTable.ownKey(autosaveName: name, in: table) else {
+            FrostLog.sections.notice("order table: can't read it, or \(name, privacy: .public) is not in it")
+            return nil
+        }
+        let ownName = ownItems().first { ownID($0.autosaveName) == id }?.autosaveName
+        var targetKey = ownName.flatMap { MenuBarOrderTable.ownKey(autosaveName: $0, in: table) }
+        if case .trailingSystemItem = anchor { targetKey = "module:BentoBox-0" }
+        if targetKey == nil, let item = scanner.items.first(where: { $0.windowID == id }) {
+            targetKey = MenuBarOrderTable.key(of: item, among: scanner.items, in: table)
+        }
+        let side: MenuBarOrderTable.Side = if case .right = anchor { .right } else { .left }
+        let wrote = targetKey.map { MenuBarOrderTable.place(itemKey, side, of: $0) } ?? false
+        FrostLog.sections.notice("""
+            order table: \(itemKey, privacy: .public) \(String(describing: side), privacy: .public) of \
+            \(targetKey ?? "unknown target", privacy: .public), written: \(wrote, privacy: .public)
+            """)
+        guard wrote else { return nil }
+        try? await Task.sleep(for: .milliseconds(400))
+        await scanner.refreshOwnership()
+        return ownItems().first { $0.autosaveName == name }?.frame.midX
     }
 
     /// How far the last placement missed by; added to the next request (the drag's landing lags the request).
