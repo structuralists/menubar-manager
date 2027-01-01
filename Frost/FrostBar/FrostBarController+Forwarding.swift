@@ -471,8 +471,9 @@ extension FrostBarController {
         handOff?.finish()
         // Take a new picture while the item is in the Visible section with its menu closed (no pressed highlight); once
         // it is hidden again it can't be captured. Skipped when the Frost Bar is waiting to open.
+        // The read is awaited: a counter is often wider by now, and a picture at its old frame is thrown away.
         if app.permissions.canCaptureImages, !endLingerRequested {
-            app.scanner.rescan()
+            await app.scanner.refreshOwnership()
             if let fresh = app.scanner.items.first(where: { $0.windowID == id && $0.isOnScreen }) {
                 await app.capturer.capture([fresh])
             }
