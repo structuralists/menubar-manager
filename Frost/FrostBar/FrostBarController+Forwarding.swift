@@ -290,7 +290,8 @@ extension FrostBarController {
                     await app.scanner.refreshOwnership()
                     guard let item = app.scanner.items.first(where: { $0.windowID == plan.itemID }) else { return }
                     let destination = plan.destination(in: app.layout)
-                    try await app.mover.move(plan.itemID, to: destination, yieldingToMenus: yieldingToMenus)
+                    try await app.mover.move(plan.itemID, to: destination, yieldingToMenus: yieldingToMenus,
+                                             waitingForEntry: false)
                     await app.scanner.refreshOwnership()
                     guard plan.isInPlace(in: app.layout) else { throw ItemMoveError.didNotMove }
                     restoredIdentity = item.identity

@@ -20,11 +20,40 @@ public enum MenuBarOrderTable {
 
     /// Puts `item` directly beside `target`; false when the table can't be read or written.
     public static func place(_ item: String, _ side: Side, of target: String) -> Bool {
-        guard var table = read(), let position = position(side, of: target, moving: item, in: table) else { return false }
+        guard let table = read(), let placed = placing(item, side, of: target, in: table) else { return false }
+        return write(placed)
+    }
+
+    /// Gives `item` its earlier number back.
+    static func restore(_ item: String, to position: Double?) {
+        guard var table = read() else { return }
         table[item] = position
+        _ = write(table)
+    }
+
+    private static func write(_ table: [String: Double]) -> Bool {
         CFPreferencesSetAppValue(key, table as CFDictionary, domain)
         return CFPreferencesAppSynchronize(domain)
     }
+
+    /// `table` with `item` beside `target`. Each move between the same two entries halves their distance, so when it
+    /// gets small all entries are first spread out again in the same order.
+    static func placing(_ item: String, _ side: Side, of target: String, in table: [String: Double])
+        -> [String: Double]? {
+        var table = table
+        guard var position = position(side, of: target, moving: item, in: table) else { return nil }
+        if abs(position - (table[target] ?? position)) < smallestStep {
+            let order = table.sorted { ($0.value, $0.key) < ($1.value, $1.key) }
+            for (index, entry) in order.enumerated() { table[entry.key] = Double(index) * 32 + 0.5 }
+            guard let spread = self.position(side, of: target, moving: item, in: table) else { return nil }
+            position = spread
+        }
+        // Never a whole number: that is how a number macOS wrote is told from one of ours (`OrderTableNames`).
+        table[item] = position == position.rounded() ? position + smallestStep / 2 : position
+        return table
+    }
+
+    static let smallestStep = 0.01
 
     /// Halfway between the target and the entry next to it on that side.
     static func position(_ side: Side, of target: String, moving item: String, in table: [String: Double]) -> Double? {
@@ -41,17 +70,13 @@ public enum MenuBarOrderTable {
         ownerNames(pid: getpid()).map { "status:\($0)::\(autosaveName)" }.first { table[$0] != nil }
     }
 
-    /// The entry of another app's item. Accessibility does not give the name the table uses, so an app's items are
-    /// matched to its entries by order, and only when there are equally many of both.
-    public static func key(of item: MenuBarItem, among items: [MenuBarItem], in table: [String: Double]) -> String? {
-        guard let pid = item.pid else { return nil }
-        let drawn = items.filter { $0.pid == pid && $0.frame.width > 0 }.sorted { $0.frame.minX > $1.frame.minX }
-        guard let index = drawn.firstIndex(where: { $0.windowID == item.windowID }) else { return nil }
+    /// All entries of one app, leftover ones included.
+    static func entries(ofProcess pid: pid_t, in table: [String: Double]) -> [String: Double] {
         for name in ownerNames(pid: pid) {
-            let entries = table.filter { $0.key.hasPrefix("status:\(name)::") }.sorted { $0.value < $1.value }
-            if !entries.isEmpty { return entries.count == drawn.count ? entries[index].key : nil }
+            let entries = table.filter { $0.key.hasPrefix("status:\(name)::") }
+            if !entries.isEmpty { return entries }
         }
-        return nil
+        return [:]
     }
 
     private static func ownerNames(pid: pid_t) -> [String] {

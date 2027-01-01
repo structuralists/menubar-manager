@@ -117,6 +117,11 @@ final class AppModel {
         capturer.itemFrames = { [weak scanner, weak self] in
             Dictionary(((scanner?.items ?? []) + (self?.unreportedItems ?? [])).map { ($0.windowID, $0.frame) }, uniquingKeysWith: { a, _ in a })
         }
+        scanner.isEverythingDrawn = { [weak self] in self?.isEverythingDrawn ?? false }
+        scanner.orderTableKeys = { [weak sections] in
+            guard let sections, sections.backend == .accessibility, let table = MenuBarOrderTable.read() else { return nil }
+            return OrderTableNames.shared.keys(own: sections.ownItems(), table: table)
+        }
         scanner.didRead = { [weak self] in self?.updateUnreportedItems() }
         capturer.capturesInvalidated = { [weak self] in self?.capturesInvalidated() }
     }
@@ -149,13 +154,26 @@ final class AppModel {
     private(set) var unreportedItems: [MenuBarItem] = []
     @ObservationIgnored private var unreported = UnreportedItems()
 
+    /// Every section has been shown for long enough that macOS reports each icon again (up to 0.8 s), and the bar has room
+    /// for all of them.
+    private var isEverythingDrawn: Bool {
+        guard let since = sections.everythingShownSince, ContinuousClock.now - since > .milliseconds(1500) else { return false }
+        return !scanner.items.contains {
+            SystemItemRules.isOverflowChevron(bundleID: $0.bundleID, axDescription: $0.axDescription)
+        }
+    }
+
     private func updateUnreportedItems() {
+        if scanner.status == .ok, let table = MenuBarOrderTable.read() {
+            OrderTableNames.shared.learn(from: scanner.items, table: table)
+        }
         unreported.observe(scanner.items)
         // Without a readable bar every remembered icon would count as missing.
         let running = scanner.status == .ok
             ? Dictionary(AXExtrasReader.runningApps().map { ($0.bundleID, $0.pid) }, uniquingKeysWith: { a, _ in a })
             : [:]
-        let found = unreported.items(sections: newItems.rememberedSections, reported: scanner.items, running: running)
+        let found = unreported.items(sections: newItems.rememberedSections, reported: scanner.items, running: running,
+                                     isEverythingDrawn: isEverythingDrawn)
         if found != unreportedItems { unreportedItems = found }
     }
 
