@@ -641,6 +641,17 @@
         }
       }
     },
+    "Icons Can’t Be Moved" : {
+      "comment" : "Title of a notice in the Menubar Manager icon's menu",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法移动图标"
+          }
+        }
+      }
+    },
     "In Menu Bar" : {
       "comment" : "Display mode",
       "localizations" : {
@@ -699,6 +710,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "布局"
+          }
+        }
+      }
+    },
+    "macOS isn’t applying changes to the menu bar. Log out and back in to fix this." : {
+      "comment" : "Shown when macOS ignores every move of a menu bar icon: layout editor error toast, and explanation in the icon's menu",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 未应用对菜单栏的更改。请退出登录后重新登录以解决此问题。"
           }
         }
       }

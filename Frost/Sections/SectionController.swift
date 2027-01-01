@@ -395,7 +395,9 @@ final class SectionController {
                 \(Int(landed), privacy: .public) (attempt \(attempt, privacy: .public))
                 """)
         }
-        return placementIsSatisfied(itemID: ownID(name), anchor: anchor)
+        if placementIsSatisfied(itemID: ownID(name), anchor: anchor) { return true }
+        await model.mover.checkOrderIsApplied()
+        return false
     }
 
     /// Prototype: puts one of Frost's own items beside its anchor through the system's order table, without a drag.
@@ -1299,6 +1301,17 @@ final class SectionController {
             grant.image = NSImage(systemSymbolName: "accessibility", accessibilityDescription: nil)
             grant.toolTip = String(localized: "The Icon Bar needs the Accessibility permission.")
             menu.addItem(grant)
+            menu.addItem(.separator())
+        }
+        if isManagingMenuBar, model?.mover.isOrderIgnored == true {
+            let notice = NSMenuItem(
+                title: String(localized: "Icons Can’t Be Moved", comment: "Title of a notice in the Menubar Manager icon's menu"),
+                action: nil, keyEquivalent: "")
+            notice.subtitle = String(localized: "macOS isn’t applying changes to the menu bar. Log out and back in to fix this.",
+                                     comment: "Shown when macOS ignores every move of a menu bar icon: layout editor error toast, and explanation in the icon's menu")
+            notice.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
+            notice.isEnabled = false
+            menu.addItem(notice)
             menu.addItem(.separator())
         }
         let settings = NSMenuItem(

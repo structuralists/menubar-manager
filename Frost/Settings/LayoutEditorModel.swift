@@ -539,6 +539,12 @@ final class LayoutEditorModel {
                 showError(String(localized: "Couldn’t identify “\(item.displayName)” in the menu bar, so nothing was moved.",
                                  comment: "Layout editor error toast when Frost can't tell which menu bar icon to move; the argument is the icon's name"))
             }
+        } catch ItemMoveError.orderIgnored {
+            FrostLog.layout.error("drop of \(windowID): macOS doesn't apply changes to the order of the menu bar")
+            if self.session == session, isActive {
+                showError(String(localized: "macOS isn’t applying changes to the menu bar. Log out and back in to fix this.",
+                                 comment: "Shown when macOS ignores every move of a menu bar icon: layout editor error toast, and explanation in the icon's menu"))
+            }
         } catch {
             // Any other failure (cancellation included) puts the tile back where it was: always say so.
             FrostLog.layout.error("drop of \(windowID) failed: \(error, privacy: .public)")
