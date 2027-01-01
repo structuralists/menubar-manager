@@ -348,8 +348,7 @@ public final class ItemMover {
             let controls = controlWindows()
             var table = MenuBarOrderTable.read() ?? [:]
             func tableKey(_ wanted: MenuBarItem) -> String? {
-                for name in ["Frost27.HiddenDivider", "Frost27.HiddenDivider.Pair", "Frost27.AlwaysHiddenDivider",
-                             "Frost27.AlwaysHiddenDivider.Pair", "FrostIcon"]
+                for name in FrostControlLocator.accessibilityTitles
                 where AXMenuBarInventory.ownWindowID(autosaveName: name) == wanted.windowID {
                     return MenuBarOrderTable.ownKey(autosaveName: name, in: table)
                 }
