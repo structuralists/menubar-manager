@@ -16,7 +16,7 @@ extension FrostBarController {
         endLingerRequested = false
         forwardTrace = ForwardTrace()
         close(reason: "click forward")
-        let handOff = ActivationHandOff.begin(for: app.scanner.items.first { $0.windowID == id })
+        let handOff = ActivationHandOff.begin(for: (app.scanner.items + app.unreportedItems).first { $0.windowID == id })
         forwardTrace?.mark("closed")
         activationTask = Task { [weak self] in
             guard let self else {
@@ -130,7 +130,7 @@ extension FrostBarController {
         do {
             try await sections.revealingForMove {
                 forwardTrace?.mark("revealed")
-                let item = try await settledAccessibilityItem(id)
+                let item = try await settledAccessibilityItem(id, waitingUntilReported: true)
                 forwardTrace?.mark("acquired")
                 guard let controls = sections.controlWindows,
                       let original = RestorePlan.make(for: id, in: app.layout, controls: controls)
@@ -164,14 +164,19 @@ extension FrostBarController {
     }
 
     /// A stable frame alone is insufficient on 27: the same identity must positively hit at its current centre.
-    private func settledAccessibilityItem(_ id: CGWindowID) async throws -> MenuBarItem {
+    private func settledAccessibilityItem(_ id: CGWindowID, waitingUntilReported: Bool = false) async throws -> MenuBarItem {
         let deadline = ContinuousClock.now + .seconds(2)
         var previous: CGRect?
         while ContinuousClock.now < deadline {
             try Task.checkCancellation()
             await app.scanner.refreshOwnership()
+            // An icon that was hidden can take a moment to be reported again after the reveal.
             guard let item = app.scanner.items.first(where: { $0.windowID == id }),
-                  let pid = item.pid, let key = item.identityKey else { throw FrostBarError.itemNotFound }
+                  let pid = item.pid, let key = item.identityKey else {
+                guard waitingUntilReported else { throw FrostBarError.itemNotFound }
+                try await Task.sleep(for: .milliseconds(50))
+                continue
+            }
             let point = CGPoint(x: item.frame.midX, y: item.frame.midY)
             let positive = await Task.detached { AXExtrasReader.isItemAt(point, pid: pid, identityKey: key) }.value
             if positive, previous == item.frame { return item }
