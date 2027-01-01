@@ -8,13 +8,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        FrostLog.app.notice("Frost \(version, privacy: .public) launched")
+        FrostLog.app.notice("Menubar Manager \(version, privacy: .public) launched")
         let model = AppModel(backend: RunningOS.backend)
         self.model = model
         model.showSettings = { [unowned model] tab in SettingsWindowController.show(model: model, tab: tab) }
         model.isLayoutEditorWindowKey = { SettingsWindowController.isWindowKey }
         model.yieldLayoutEditor = { SettingsWindowController.yieldEditorToFrostIcon() }
-        let menus = MainMenu.make(target: self)
+        let menus = MainMenu.make(target: self, canUpdate: model.updates.isAvailable)
         guard model.isMenuBarSupported else {
             startUnsupported(model, menus: menus)
             return
@@ -25,6 +25,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.toggleFrostBar = { [unowned frostBar] in frostBar.toggle(showAlwaysHidden: $0) }
         // A click forward closes the panel first and then waits for the mover: placement must yield to it too.
         model.newItems.isPaused = { [unowned frostBar] in frostBar.isOpen || frostBar.pendingActivation != nil }
+        model.updates.activity = { [unowned model, unowned frostBar] in
+            AppUpdates.Activity(
+                isMovingIcons: model.mover.isBusy || frostBar.hasPendingWork, isBarOpen: frostBar.isOpen,
+                isWindowOpen: SettingsWindowController.current?.window.isVisible == true
+                    || OnboardingWindowController.window?.isVisible == true)
+        }
         model.start()
         NSApp.mainMenu = menus.menu
         NSApp.windowsMenu = menus.windowsMenu

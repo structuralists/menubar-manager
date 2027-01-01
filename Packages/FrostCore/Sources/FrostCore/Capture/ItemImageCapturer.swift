@@ -39,7 +39,7 @@ public final class ItemImageCapturer {
     /// Number of items captured per window in the most recent `capture` (strip capture failed or the frame changed
     /// around the capture); for statistics.
     @ObservationIgnored public private(set) var lastPerWindowCount = 0
-    /// Debug: log items whose frame is inconsistent during strip capture (`FROST_LIVE_REFRESH_TRACE=1`).
+    /// Debug: log items whose frame is inconsistent during strip capture (`MENUBAR_MANAGER_LIVE_REFRESH_TRACE=1`).
     @ObservationIgnored public var traceStripMismatches = false
     /// Display hosting the scanned menu bar (the active menu bar, `MenuBarItemScanner.menuBarDisplay`); strip capture
     /// and scale follow it. Injected by the app layer; defaults to the main display.

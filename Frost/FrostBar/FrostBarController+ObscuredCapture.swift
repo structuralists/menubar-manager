@@ -237,11 +237,11 @@ extension FrostBarController {
                     scheduleCoveredRestore(plan, controls: controls, returnIdentity: returnIdentity)
                 case .leftForNextLaunch:
                     moveFailed = true
-                    FrostLog.capture.error("background capture of item \(id, privacy: .public): Frost is quitting while a mouse button is held; the next launch moves it back")
+                    FrostLog.capture.error("background capture of item \(id, privacy: .public): Menubar Manager is quitting while a mouse button is held; the next launch moves it back")
                 case .failed(let restoreError):
                     moveFailed = true
                     if case ItemMoveError.controlsDisturbed = restoreError {
-                        FrostLog.capture.error("background capture of item \(id, privacy: .public): Frost's controls were disturbed; not retrying")
+                        FrostLog.capture.error("background capture of item \(id, privacy: .public): Menubar Manager's controls were disturbed; not retrying")
                     } else if mover.isShuttingDown {
                         FrostLog.capture.error("background capture of item \(id, privacy: .public): moving it back failed while quitting (\(restoreError, privacy: .public)); the next launch moves it back")
                     } else {
@@ -414,10 +414,10 @@ extension FrostBarController {
     }
 
     #if DEBUG
-    /// Environment variable `FROST_TEST_OBSCURED_RESTORE_PAUSE_MS=<ms>` (VM testing only): pause between the capture
+    /// Environment variable `MENUBAR_MANAGER_TEST_OBSCURED_RESTORE_PAUSE_MS=<ms>` (VM testing only): pause between the capture
     /// and the move back, so a test can press a mouse button while the item sits right of the Frost icon.
     private static let testRestorePause: Duration? = ProcessInfo.processInfo
-        .environment["FROST_TEST_OBSCURED_RESTORE_PAUSE_MS"].flatMap(Int.init).map { .milliseconds($0) }
+        .environment["MENUBAR_MANAGER_TEST_OBSCURED_RESTORE_PAUSE_MS"].flatMap(Int.init).map { .milliseconds($0) }
     #endif
 
     /// The freeze frame's safety net for this operation: a move out, a capture and a move back normally take about a

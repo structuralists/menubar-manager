@@ -3,9 +3,12 @@ import FrostCore
 import Observation
 import Sparkle
 
-/// Sparkle automatic updates (`SPUStandardUpdaterController`). The feed URL and public key live in Info.plist
-/// (`SUFeedURL` / `SUPublicEDKey`, see project.yml). Sparkle persists the automatic-check setting in UserDefaults
-/// (`SUEnableAutomaticChecks`).
+/// Sparkle automatic updates (`SPUStandardUpdaterController`). Only a release build updates itself: `scripts/release.sh`
+/// has the feed URL and the public key written into Info.plist (`SUFeedURL` / `SUPublicEDKey`), and a build without
+/// them has no updater at all (`AppUpdates.hasFeed`). Sparkle persists the settings in UserDefaults.
+///
+/// An update is downloaded in the background and installed as soon as the app is idle (`activity`): a menu bar app
+/// stays open for weeks, so waiting for it to quit would leave it out of date.
 ///
 /// Gentle reminders (https://sparkle-project.org/documentation/gentle-reminders): Frost is an accessory app (no Dock
 /// icon, no menu bar menus), so an update window Sparkle opens behind other apps' windows after a scheduled check could
@@ -19,12 +22,18 @@ import Sparkle
 /// brings the alert to the front when it appears and whenever the user clicks the Frost icon while it is up, so the
 /// click is never simply dead and the alert can't hide behind other apps' windows.
 ///
-/// For testing, `defaults write dev.frost.Frost SUFeedURL <url>` points it at a local feed (user defaults take
+/// For testing, `defaults write dev.lubelski.menubar-manager SUFeedURL <url>` points it at a local feed (user defaults take
 /// precedence over Info.plist).
 @Observable
 @MainActor
 final class UpdateController {
-    @ObservationIgnored private let controller: SPUStandardUpdaterController
+    /// Whether this build can update itself.
+    let isAvailable: Bool
+    /// What the app is doing now, to decide whether it may relaunch into an update. Set by AppDelegate.
+    @ObservationIgnored var activity: () -> AppUpdates.Activity = { .init() }
+
+    @ObservationIgnored private let controller: SPUStandardUpdaterController?
+    @ObservationIgnored private let updaterDelegate = UpdaterDelegate()
     @ObservationIgnored private let userDriverDelegate = UserDriverDelegate()
     @ObservationIgnored private var canCheckObservation: NSKeyValueObservation?
     @ObservationIgnored private var lastCheckObservation: NSKeyValueObservation?
@@ -40,20 +49,27 @@ final class UpdateController {
     /// reminder); nil when there is none.
     private(set) var pendingUpdateVersion: String?
 
-    /// Whether to check for updates automatically in the background once a day.
-    var automaticallyChecksForUpdates: Bool {
+    /// Whether to look for, download and install updates without asking.
+    var updatesAutomatically = false {
         didSet {
-            guard updater.automaticallyChecksForUpdates != automaticallyChecksForUpdates else { return }
-            updater.automaticallyChecksForUpdates = automaticallyChecksForUpdates
+            guard let updater = controller?.updater, updatesAutomatically != oldValue else { return }
+            updater.automaticallyChecksForUpdates = updatesAutomatically
+            updater.automaticallyDownloadsUpdates = updatesAutomatically
         }
     }
 
-    private var updater: SPUUpdater { controller.updater }
-
-    init() {
-        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil,
-                                                  userDriverDelegate: userDriverDelegate)
-        automaticallyChecksForUpdates = controller.updater.automaticallyChecksForUpdates
+    init(info: [String: Any]? = Bundle.main.infoDictionary) {
+        isAvailable = AppUpdates.hasFeed(info)
+        guard isAvailable else {
+            controller = nil
+            return
+        }
+        let controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: updaterDelegate,
+                                                      userDriverDelegate: userDriverDelegate)
+        self.controller = controller
+        updaterDelegate.onReadyToInstall = { [weak self] install in self?.installWhenIdle(install) }
+        updatesAutomatically = controller.updater.automaticallyChecksForUpdates
+            && controller.updater.automaticallyDownloadsUpdates
         canCheckForUpdates = controller.updater.canCheckForUpdates
         canCheckObservation = controller.updater.observe(\.canCheckForUpdates, options: [.new]) { [weak self] _, change in
             let value = change.newValue ?? false
@@ -75,6 +91,23 @@ final class UpdateController {
         userDriverDelegate.onModalAlert = { [weak self] shown in self?.modalAlertChanged(shown) }
     }
 
+    @ObservationIgnored private var pendingInstall: Task<Void, Never>?
+
+    /// Installs and relaunches once nothing would be cut off. If the app quits first, Sparkle installs the update then.
+    private func installWhenIdle(_ install: @escaping () -> Void) {
+        pendingInstall?.cancel()
+        pendingInstall = Task { [weak self] in
+            while let self, !AppUpdates.mayRelaunch(self.activity()) {
+                do { try await Task.sleep(for: Self.idlePoll) } catch { return }
+            }
+            guard !Task.isCancelled else { return }
+            FrostLog.app.notice("installing an update and relaunching")
+            install()
+        }
+    }
+
+    private static let idlePoll: Duration = .seconds(30)
+
     @ObservationIgnored private var modalAlertMonitor: Any?
 
     private func modalAlertChanged(_ shown: Bool) {
@@ -91,7 +124,7 @@ final class UpdateController {
             MainActor.assumeIsolated {
                 guard let alert = NSApp.modalWindow, event.window !== alert,
                       event.window?.className.contains("StatusBar") == true else { return }
-                FrostLog.app.notice("Frost icon clicked while a Sparkle alert is up; bringing the alert to the front")
+                FrostLog.app.notice("Menubar Manager icon clicked while a Sparkle alert is up; bringing the alert to the front")
                 NSApp.activate()
                 alert.makeKeyAndOrderFront(nil)
             }
@@ -103,7 +136,21 @@ final class UpdateController {
     /// date. With a pending reminder, brings that update's window to the front.
     func checkForUpdates() {
         FrostLog.app.notice("user-initiated update check")
-        controller.checkForUpdates(nil)
+        controller?.checkForUpdates(nil)
+    }
+}
+
+/// Hands an update that is downloaded and ready to `UpdateController`, instead of leaving it for when the app quits.
+/// Sparkle calls it on the main thread.
+@MainActor
+private final class UpdaterDelegate: NSObject, SPUUpdaterDelegate {
+    var onReadyToInstall: ((@escaping () -> Void) -> Void)?
+
+    nonisolated func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+                             immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
+        nonisolated(unsafe) let install = immediateInstallHandler
+        MainActor.assumeIsolated { self.onReadyToInstall?(install) }
+        return true
     }
 }
 

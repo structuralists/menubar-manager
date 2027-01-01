@@ -109,8 +109,8 @@ struct OnboardingView: View {
                 .padding(.bottom, 22)
 
             Text(state.usesScreenRecording
-                 ? "Frost needs Accessibility; Screen Recording is optional."
-                 : "Frost needs Accessibility to read and move your menu bar icons.")
+                 ? "Menubar Manager needs Accessibility; Screen Recording is optional."
+                 : "Menubar Manager needs Accessibility to read and move your menu bar icons.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -124,14 +124,14 @@ struct OnboardingView: View {
                                    title: state.usesSystemProtectionOverride ? "System & App Protection Override" : "Accessibility",
                                    tag: "Required",
                                    detail: state.usesSystemProtectionOverride
-                                       ? "Used only to read, move, and click menu bar icons. On macOS 27.3+, enable Frost under Privacy & Security → System & App Protection Override (Choose Apps for specific menu bar apps, or Bypass System Protections for all). macOS’s broad warning describes the general Accessibility API."
-                                       : "Used to move icons between sections and to click icons in the Frost Bar.",
+                                       ? "Used only to read, move, and click menu bar icons. On macOS 27.3+, enable Menubar Manager under Privacy & Security → System & App Protection Override (Choose Apps for specific menu bar apps, or Bypass System Protections for all). macOS’s broad warning describes the general Accessibility API."
+                                       : "Used to move icons between sections and to click icons in the Icon Bar.",
                                    status: state.accessibility ? .granted : .notGranted,
                                    grant: actions.grantAccessibility)
                     if state.usesScreenRecording {
                         PermissionCard(symbol: "rectangle.dashed.badge.record", tint: .pink,
                                        title: "Screen Recording", tag: "Optional",
-                                       detail: "Shows real images of icons. Without it, they appear as app icons. macOS shows a purple dot in the menu bar while Frost captures them.",
+                                       detail: "Shows real images of icons. Without it, they appear as app icons. macOS shows a purple dot in the menu bar while Menubar Manager captures them.",
                                        status: state.screenRecording ? .granted
                                            : state.isWaitingForScreenRecordingPrompt ? .waiting
                                            : state.needsRelaunch ? .needsRelaunch : .notGranted,
@@ -167,21 +167,21 @@ struct OnboardingView: View {
 
     private var header: some View {
         VStack(spacing: 6) {
-            Image(systemName: "snowflake")
+            Image(systemName: "menubar.arrow.down.rectangle")
                 .font(.system(size: 54, weight: .light))
-                .foregroundStyle(.linearGradient(colors: [.cyan, .blue], startPoint: .topLeading,
+                .foregroundStyle(.linearGradient(colors: [.indigo, .purple], startPoint: .topLeading,
                                                  endPoint: .bottomTrailing))
                 .symbolEffect(.bounce, value: greet)
                 .onAppear { greet.toggle() }
                 .frame(width: 84, height: 84)
                 .background {
                     Circle()
-                        .fill(Color.cyan.opacity(0.2))
+                        .fill(Color.indigo.opacity(0.2))
                         .blur(radius: 26)
                 }
                 .padding(.bottom, 4)
                 .accessibilityHidden(true)
-            Text("Welcome to Frost")
+            Text("Welcome to Menubar Manager")
                 .font(.system(size: 26, weight: .bold, design: .rounded))
             Text("Keep your menu bar tidy")
                 .font(.title3)
@@ -334,9 +334,9 @@ private struct RelaunchNotice: View {
         HStack(spacing: 12) {
             SymbolBadge(symbol: "arrow.clockwise", tint: .orange, diameter: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Relaunch Frost after granting access")
+                Text("Relaunch Menubar Manager after granting access")
                     .font(.callout.weight(.semibold))
-                Text("Turn on Frost in System Settings, then relaunch.")
+                Text("Turn on Menubar Manager in System Settings, then relaunch.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -374,7 +374,7 @@ private struct PlacementNote: View {
 private struct NextStepNotice: View {
     var body: some View {
         HStack(spacing: 12) {
-            SymbolBadge(symbol: "sparkles", tint: .cyan, diameter: 32)
+            SymbolBadge(symbol: "sparkles", tint: .indigo, diameter: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text("You’re all set")
                     .font(.callout.weight(.semibold))
@@ -387,7 +387,7 @@ private struct NextStepNotice: View {
         }
         .padding(.vertical, 12)
         .padding(.horizontal, 16)
-        .glassEffect(.regular.tint(.cyan.opacity(0.12)), in: .rect(cornerRadius: 18))
+        .glassEffect(.regular.tint(.indigo.opacity(0.12)), in: .rect(cornerRadius: 18))
     }
 }
 

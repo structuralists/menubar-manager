@@ -37,9 +37,9 @@ import CoreGraphics
     }
 
     @Test func appliesOnlyToKnownThirdPartyOwners() {
-        #expect(OutsideClickDismissal.applies(ownerPID: 500, bundleID: "dev.frost.FakeItems"))
+        #expect(OutsideClickDismissal.applies(ownerPID: 500, bundleID: "dev.lubelski.menubar-manager.FakeItems"))
         #expect(OutsideClickDismissal.applies(ownerPID: 500, bundleID: nil))
-        #expect(!OutsideClickDismissal.applies(ownerPID: nil, bundleID: "dev.frost.FakeItems"))
+        #expect(!OutsideClickDismissal.applies(ownerPID: nil, bundleID: "dev.lubelski.menubar-manager.FakeItems"))
         #expect(!OutsideClickDismissal.applies(ownerPID: 500, bundleID: "com.apple.controlcenter"))
         #expect(!OutsideClickDismissal.applies(ownerPID: 500, bundleID: "com.apple.Spotlight"))
     }

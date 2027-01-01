@@ -27,7 +27,7 @@ import AppKit
                    "com.apple.systemuiserver"] {
             #expect(!ItemClicker.acceptsAXPress(bundleID: id), "\(id)")
         }
-        #expect(ItemClicker.acceptsAXPress(bundleID: "dev.frost.FakeItems"))
+        #expect(ItemClicker.acceptsAXPress(bundleID: "dev.lubelski.menubar-manager.FakeItems"))
         // Prefix only: third-party apps with "apple" in the name, and "com.apple" without the dot, don't count.
         #expect(ItemClicker.acceptsAXPress(bundleID: "com.applecorp.Tool"))
         #expect(ItemClicker.acceptsAXPress(bundleID: "org.example.apple"))

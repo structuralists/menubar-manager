@@ -84,12 +84,12 @@ final class Preferences {
         return screen.safeAreaInsets.top > 0
     }
 
-    /// Environment variable `FROST_TEST_NOTCH_PRIMARY_DISPLAY=1` (VM testing only): Automatic treats the primary
+    /// Environment variable `MENUBAR_MANAGER_TEST_NOTCH_PRIMARY_DISPLAY=1` (VM testing only): Automatic treats the primary
     /// display as notched, so the VM (which has no notch) can mix the Frost Bar on one display with In Menu Bar on a
     /// second one.
     #if DEBUG
     private static let treatPrimaryDisplayAsNotched =
-        ProcessInfo.processInfo.environment["FROST_TEST_NOTCH_PRIMARY_DISPLAY"] == "1"
+        ProcessInfo.processInfo.environment["MENUBAR_MANAGER_TEST_NOTCH_PRIMARY_DISPLAY"] == "1"
     #else
     private static let treatPrimaryDisplayAsNotched = false
     #endif

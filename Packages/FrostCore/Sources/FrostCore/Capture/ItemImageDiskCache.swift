@@ -77,7 +77,7 @@ public struct CachedItemImage: Sendable {
     }
 }
 
-/// Disk cache of menu bar item captures (default `~/Library/Caches/dev.frost.Frost/items/`).
+/// Disk cache of menu bar item captures (default `~/Library/Caches/dev.lubelski.menubar-manager/items/`).
 ///
 /// Hidden items that are pushed out can only be captured after a temporary menu bar expand, and the in-memory cache
 /// is empty after every Frost relaunch. The disk cache means items already captured don't need another expand after
@@ -99,10 +99,10 @@ public struct ItemImageDiskCache: Sendable {
         self.directory = directory
     }
 
-    /// `~/Library/Caches/dev.frost.Frost/items/`.
+    /// `~/Library/Caches/dev.lubelski.menubar-manager/items/`.
     public static var defaultDirectory: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appending(path: "dev.frost.Frost", directoryHint: .isDirectory)
+            .appending(path: "dev.lubelski.menubar-manager", directoryHint: .isDirectory)
             .appending(path: "items", directoryHint: .isDirectory)
     }
 

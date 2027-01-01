@@ -281,12 +281,12 @@ public final class ItemMover {
             if checkingControls, let controls = controlWindows(), itemID != controls.icon,
                !Self.controlsInOrder(controls, windows: StatusWindowParser.windows(withIDs: controls.all),
                                      displayBounds: menuBarDisplayBounds) {
-                FrostLog.mover.error("Frost's controls are out of order after moving \(itemID); moving the icon back")
+                FrostLog.mover.error("Menubar Manager's controls are out of order after moving \(itemID); moving the icon back")
                 do {
                     try await move(controls.icon, to: .rightOf(controls.hiddenSeparator), attempts: 1,
                                    checkingControls: false)
                 } catch {
-                    FrostLog.mover.error("could not move the Frost icon back: \(error, privacy: .public)")
+                    FrostLog.mover.error("could not move the Menubar Manager icon back: \(error, privacy: .public)")
                 }
                 scanner.rescan()
                 throw ItemMoveError.controlsDisturbed

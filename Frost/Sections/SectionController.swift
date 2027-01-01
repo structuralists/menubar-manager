@@ -66,12 +66,12 @@ final class SectionController {
     /// The display setup last rescanned for: screen parameter notifications that don't change it (the Dock changing
     /// size) are ignored (`DisplayConfiguration`).
     @ObservationIgnored private var displayConfiguration: DisplayConfiguration?
-    /// Environment variable `FROST_TEST_DROP_REPLICA_CLICKS=1` (VM testing only): drops replica clicks the system
+    /// Environment variable `MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS=1` (VM testing only): drops replica clicks the system
     /// redelivers to the button, simulating a real Mac where the first click on a replica isn't delivered, to exercise
     /// the fallback path (the VM's virtual display redelivers, so it can't reproduce this otherwise).
     #if DEBUG
     private static let dropRedeliveredReplicaClicks =
-        ProcessInfo.processInfo.environment["FROST_TEST_DROP_REPLICA_CLICKS"] == "1"
+        ProcessInfo.processInfo.environment["MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS"] == "1"
     #else
     private static let dropRedeliveredReplicaClicks = false
     #endif
@@ -94,8 +94,8 @@ final class SectionController {
     static let iconAutosaveName = FrostControlLocator.iconTitle
     static let hiddenAutosaveName = FrostControlLocator.hiddenSeparatorTitle
     static let alwaysHiddenAutosaveName = FrostControlLocator.alwaysHiddenSeparatorTitle
-    static let accessibilityHiddenAutosaveName = "Frost27.HiddenDivider"
-    static let accessibilityAlwaysHiddenAutosaveName = "Frost27.AlwaysHiddenDivider"
+    static let accessibilityHiddenAutosaveName = "MenubarManager.HiddenDivider"
+    static let accessibilityAlwaysHiddenAutosaveName = "MenubarManager.AlwaysHiddenDivider"
 
     var iconName: String { Self.iconAutosaveName }
     var hiddenName: String {
@@ -162,7 +162,7 @@ final class SectionController {
                     defer { self.iconDisplayID = id }
                     guard let previous = self.iconDisplayID, previous != id else { return }
                     FrostLog.sections.notice(
-                        "the Frost icon moved from display \(previous) to \(id) (active menu bar changed); rescanning")
+                        "the Menubar Manager icon moved from display \(previous) to \(id) (active menu bar changed); rescanning")
                     // The bounded dividers are sized from the display they are on: moving the active menu bar to a
                     // smaller display would leave them above its half-display bound, where the system ignores the
                     // width and collapsing hides nothing.
@@ -277,7 +277,7 @@ final class SectionController {
         while !permissions.canManageItems {
             guard clock.now < deadline, !Task.isCancelled else {
                 FrostLog.sections.notice("""
-                    not placing Frost's own items yet: Accessibility is not granted (placement runs when it arrives), \
+                    not placing Menubar Manager's own items yet: Accessibility is not granted (placement runs when it arrives), \
                     so the snowflake and the dividers stay where the system put them
                     """)
                 return false
@@ -445,7 +445,7 @@ final class SectionController {
             break
         case let other?:
             FrostLog.sections.notice("""
-                not placing \(name, privacy: .public): the point (\(Int(center.x), privacy: .public),                 \(Int(center.y), privacy: .public)) belongs to process \(other, privacy: .public), not to Frost
+                not placing \(name, privacy: .public): the point (\(Int(center.x), privacy: .public),                 \(Int(center.y), privacy: .public)) belongs to process \(other, privacy: .public), not to Menubar Manager
                 """)
             return nil
         case nil:
@@ -520,13 +520,13 @@ final class SectionController {
         icon.autosaveName = Self.iconAutosaveName
         icon.isVisible = true
         if let button = icon.button {
-            button.setAccessibilityLabel("Frost")
+            button.setAccessibilityLabel("Menubar Manager")
             button.target = self
             button.action = #selector(iconClicked(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             // NSButton doesn't expose its internal image view; add our own to control symbol size and centering.
             let imageView = NSImageView()
-            imageView.image = NSImage(systemSymbolName: "snowflake", accessibilityDescription: "Frost")
+            imageView.image = NSImage(systemSymbolName: "menubar.arrow.down.rectangle", accessibilityDescription: "Menubar Manager")
             // The status bar button configures a `button.image` symbol to the menu bar glyph size, but not our own
             // image view: unconfigured, the snowflake looks noticeably smaller and thinner than neighboring Wi-Fi or
             // third-party icons. (SF Symbols are template images and follow the menu bar's appearance.)
@@ -572,9 +572,9 @@ final class SectionController {
         updateBadge?.layer?.backgroundColor = NSColor.controlAccentColor.cgColor
         updateBadge?.isHidden = !pending
         iconItem?.button?.setAccessibilityLabel(pending
-            ? String(localized: "Frost, update available",
-                     comment: "Accessibility label of the Frost menu bar icon while an update is waiting to be installed")
-            : "Frost")
+            ? String(localized: "Menubar Manager, update available",
+                     comment: "Accessibility label of the Menubar Manager menu bar icon while an update is waiting to be installed")
+            : "Menubar Manager")
     }
 
     // MARK: - Control item windows
@@ -1110,7 +1110,7 @@ final class SectionController {
 
     @objc private func iconClicked(_ sender: NSStatusBarButton) {
         guard let event = NSApp.currentEvent else {
-            FrostLog.sections.notice("Frost icon action ignored: it came with no current event")
+            FrostLog.sections.notice("Menubar Manager icon action ignored: it came with no current event")
             return
         }
         // Unsupported macOS: every click shows the menu with the notice; nothing toggles.
@@ -1119,13 +1119,13 @@ final class SectionController {
             return
         }
         if Self.dropRedeliveredReplicaClicks, replicaClicks.hasPendingClick {
-            FrostLog.sections.notice("test: dropping the redelivered click on the replica (FROST_TEST_DROP_REPLICA_CLICKS)")
+            FrostLog.sections.notice("test: dropping the redelivered click on the replica (MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS)")
             return
         }
         guard replicaClicks.actionReceived(eventTime: event.timestamp) else {
             // This click was already replayed by `fireReplicaClickIfDue` (the system delivered it to the button late):
             // don't toggle again.
-            FrostLog.sections.notice("ignoring a late Frost icon action for a replica click that was already handled")
+            FrostLog.sections.notice("ignoring a late Menubar Manager icon action for a replica click that was already handled")
             return
         }
         // MenuBarAgent can redeliver a 27 status-item action without the held modifier flags. Preserve the
@@ -1133,7 +1133,7 @@ final class SectionController {
         let flags = backend == .accessibility ? event.modifierFlags.union(NSEvent.modifierFlags) : event.modifierFlags
         let isContextClick = event.type == .rightMouseUp
             || (event.type == .leftMouseUp && flags.contains(.control))
-        FrostLog.sections.debug("Frost icon action (event type \(event.type.rawValue, privacy: .public))")
+        FrostLog.sections.debug("Menubar Manager icon action (event type \(event.type.rawValue, privacy: .public))")
         handleIconClick(context: isContextClick, option: flags.contains(.option),
                         screen: clickedScreen(for: event))
     }
@@ -1155,7 +1155,7 @@ final class SectionController {
     /// `FrostBarController+ObscuredCapture`): handled now, once the menu bar is back as it was, as if it had reached
     /// the icon.
     func replayIconClick(context: Bool, option: Bool, screen: NSScreen?) {
-        FrostLog.sections.notice("handling a Frost icon click taken by a background capture's freeze frame")
+        FrostLog.sections.notice("handling a Menubar Manager icon click taken by a background capture's freeze frame")
         handleIconClick(context: context, option: option, screen: screen)
     }
 
@@ -1183,7 +1183,7 @@ final class SectionController {
         // the temporary one; judge the click against the state the user sees and let `restore` apply it.
         if temporaryExpansion != nil {
             temporaryExpansion?.iconClicked(option: option)
-            FrostLog.sections.notice("Frost icon clicked during a temporary expansion; applied when it ends")
+            FrostLog.sections.notice("Menubar Manager icon clicked during a temporary expansion; applied when it ends")
             return
         }
         setState(state.afterIconClick(option: option))
@@ -1196,10 +1196,10 @@ final class SectionController {
         let editorIsKey = model?.isLayoutEditorWindowKey() ?? false
         switch IconClickWhileEditing.decide(editorWindowIsKey: editorIsKey) {
         case .ignore:
-            FrostLog.sections.notice("Frost icon click ignored: the layout editor is in use (Settings is the key window)")
+            FrostLog.sections.notice("Menubar Manager icon click ignored: the layout editor is in use (Settings is the key window)")
         case .yieldEditor:
             FrostLog.sections.notice("""
-                Frost icon clicked while the layout editor holds the menu bar from a background Settings window; \
+                Menubar Manager icon clicked while the layout editor holds the menu bar from a background Settings window; \
                 pausing the editor until Settings is used again
                 """)
             model?.yieldLayoutEditor()
@@ -1209,7 +1209,7 @@ final class SectionController {
                 while self?.isEditing == true {
                     guard ContinuousClock.now < deadline else {
                         FrostLog.sections.notice("""
-                            Frost icon click dropped: the menu bar was still in editing state after \
+                            Menubar Manager icon click dropped: the menu bar was still in editing state after \
                             \(IconClickWhileEditing.yieldTimeout, privacy: .public) (a move in progress?)
                             """)
                         return
@@ -1242,16 +1242,16 @@ final class SectionController {
             // A reminder for users who chose "Not Now": the Frost Bar and the layout editor need Accessibility, and
             // until then hidden icons expand in the menu bar.
             let grant = NSMenuItem(
-                title: String(localized: "Grant Access…", comment: "Frost icon context menu item shown without Accessibility"),
+                title: String(localized: "Grant Access…", comment: "Menubar Manager icon context menu item shown without Accessibility"),
                 action: #selector(grantAccessibility), keyEquivalent: "")
             grant.target = self
             grant.image = NSImage(systemSymbolName: "accessibility", accessibilityDescription: nil)
-            grant.toolTip = String(localized: "The Frost Bar needs the Accessibility permission.")
+            grant.toolTip = String(localized: "The Icon Bar needs the Accessibility permission.")
             menu.addItem(grant)
             menu.addItem(.separator())
         }
         let settings = NSMenuItem(
-            title: String(localized: "Settings…", comment: "Frost icon context menu item"),
+            title: String(localized: "Settings…", comment: "Menubar Manager icon context menu item"),
             action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         // Every item gets its own symbol so the titles line up (the system adds one automatically only to some
@@ -1263,21 +1263,21 @@ final class SectionController {
             // A scheduled check found an update (gentle reminder): this brings its window to the front.
             update = NSMenuItem(
                 title: String(localized: "Update Available…",
-                              comment: "Frost icon context menu item shown when an update is waiting to be installed"),
+                              comment: "Menubar Manager icon context menu item shown when an update is waiting to be installed"),
                 action: #selector(checkForUpdates), keyEquivalent: "")
             update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
         } else {
             update = NSMenuItem(
-                title: String(localized: "Check for Updates…", comment: "Frost icon context menu item"),
+                title: String(localized: "Check for Updates…", comment: "Menubar Manager icon context menu item"),
                 action: #selector(checkForUpdates), keyEquivalent: "")
             update.isEnabled = model?.updates.canCheckForUpdates ?? false
             update.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath", accessibilityDescription: nil)
         }
         update.target = self
-        menu.addItem(update)
+        if model?.updates.isAvailable == true { menu.addItem(update) }
         menu.addItem(.separator())
         let quit = NSMenuItem(
-            title: String(localized: "Quit Frost", comment: "Frost icon context menu item"),
+            title: String(localized: "Quit Menubar Manager", comment: "Menubar Manager icon context menu item"),
             action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         quit.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
@@ -1399,7 +1399,7 @@ final class SectionController {
             }
             if hit {
                 let active = iconDisplayID ?? 0
-                FrostLog.sections.notice("mouse down on a Frost icon replica at (\(point.x), \(point.y)); active display \(active)")
+                FrostLog.sections.notice("mouse down on a Menubar Manager icon replica at (\(point.x), \(point.y)); active display \(active)")
             }
             return
         }
@@ -1423,7 +1423,7 @@ final class SectionController {
         }
         let current = iconWindow?.screen?.displayID ?? 0
         FrostLog.sections.notice(
-            "click on the Frost icon replica on display \(click.displayID) did not reach the button; handling it (icon on display \(current))")
+            "click on the Menubar Manager icon replica on display \(click.displayID) did not reach the button; handling it (icon on display \(current))")
         let screen = NSScreen.screens.first { ($0.displayID ?? 0) == click.displayID } ?? iconWindow?.screen
         handleIconClick(context: click.isContextClick, option: click.option, screen: screen)
     }
@@ -1494,7 +1494,7 @@ private final class SeparatorItem {
         item.isVisible = true
         if let button = item.button {
             button.setAccessibilityLabel(
-                String(localized: "Frost Separator", comment: "Accessibility label of Frost's section separator status items"))
+                String(localized: "Menubar Manager Separator", comment: "Accessibility label of Menubar Manager's section separator status items"))
             (button.cell as? NSButtonCell)?.highlightsBy = []
         }
         if let window = item.button?.window {

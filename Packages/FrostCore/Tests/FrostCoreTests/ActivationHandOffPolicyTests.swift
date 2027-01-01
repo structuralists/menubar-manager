@@ -7,7 +7,7 @@ import Foundation
     let frost: pid_t = 100
     let app: pid_t = 500
 
-    func decide(pid: pid_t?, bundleID: String? = "dev.frost.FakeItems", activatable: Bool = true,
+    func decide(pid: pid_t?, bundleID: String? = "dev.lubelski.menubar-manager.FakeItems", activatable: Bool = true,
                 frostIsActive: Bool = false, frostWindows: Bool = false) -> ActivationHandOffPolicy.Decision {
         ActivationHandOffPolicy.decide(ownerPID: pid, bundleID: bundleID, ownPID: frost, targetActivatable: activatable,
                                        frostIsActive: frostIsActive, frostHasVisibleWindows: frostWindows)

@@ -29,7 +29,7 @@ final class FrostBarPanel: NSPanel {
         isReleasedWhenClosed = false
         isMovable = false
         animationBehavior = .none
-        setAccessibilityLabel(String(localized: "Frost Bar", comment: "Accessibility label of the Frost Bar panel"))
+        setAccessibilityLabel(String(localized: "Icon Bar", comment: "Accessibility label of the Icon Bar panel"))
     }
 
     /// Keep AppKit from pushing the window below the menu bar: the transparent top margin (needed for the shadow) is

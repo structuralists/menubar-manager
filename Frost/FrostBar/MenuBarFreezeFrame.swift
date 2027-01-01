@@ -357,7 +357,7 @@ private final class FreezeFrameView: NSView {
 
     private func report(_ event: NSEvent) {
         guard !SyntheticEvents.isPostedByFrost(event) else {
-            FrostLog.freezeFrame.info("ignoring Frost's own synthetic mouse-down on the freeze frame")
+            FrostLog.freezeFrame.info("ignoring Menubar Manager's own synthetic mouse-down on the freeze frame")
             return
         }
         onMouseDown?(event)

@@ -15,7 +15,7 @@
 # Instead, use a plain loop, an eager chain (drop `.lazy`), or a lazy view without closures (`joined()`). Mark a lazy
 # chain only when its closures are pure and the laziness is worth it, and say why in the reason.
 #
-# Runs in CI (.github/workflows/ci.yml, Lint job) and locally with `make lint`; works from anywhere in the repository.
+# Runs in CI (.github/workflows/ci.yml, Lint job); works from anywhere in the repository.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"

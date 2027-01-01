@@ -68,7 +68,7 @@ import Foundation
 
     @Test func defaultDirectoryIsInUserCaches() throws {
         let directory = try #require(ItemImageDiskCache.defaultDirectory)
-        #expect(directory.path.hasSuffix("/Library/Caches/dev.frost.Frost/items"))
+        #expect(directory.path.hasSuffix("/Library/Caches/dev.lubelski.menubar-manager/items"))
     }
 }
 

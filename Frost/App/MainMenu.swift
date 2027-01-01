@@ -8,22 +8,25 @@ enum MainMenu {
     /// - Parameters:
     ///   - target: Target of the About, Check for Updates, Settings and Hide items (must implement `showAbout(_:)` /
     ///     `checkForUpdates(_:)` / `showSettings(_:)` / `hideFrost(_:)` / `hideOthers(_:)` / `showAll(_:)`).
-    static func make(target: AnyObject) -> (menu: NSMenu, windowsMenu: NSMenu) {
+    ///   - canUpdate: Whether this build updates itself; without it there is no Check for Updates item.
+    static func make(target: AnyObject, canUpdate: Bool) -> (menu: NSMenu, windowsMenu: NSMenu) {
         let main = NSMenu()
 
-        let app = submenu(in: main, title: "Frost")
-        app.addItem(item("About Frost", #selector(AppDelegate.showAbout(_:)), target: target))
-        app.addItem(item("Check for Updates…", #selector(AppDelegate.checkForUpdates(_:)), target: target))
+        let app = submenu(in: main, title: "Menubar Manager")
+        app.addItem(item("About Menubar Manager", #selector(AppDelegate.showAbout(_:)), target: target))
+        if canUpdate {
+            app.addItem(item("Check for Updates…", #selector(AppDelegate.checkForUpdates(_:)), target: target))
+        }
         app.addItem(.separator())
         app.addItem(item("Settings…", #selector(AppDelegate.showSettings(_:)), key: ",", target: target))
         app.addItem(.separator())
         // AppKit disables its own Hide items for an accessory app, so these go through the app delegate.
-        app.addItem(item("Hide Frost", #selector(AppDelegate.hideFrost(_:)), key: "h", target: target))
+        app.addItem(item("Hide Menubar Manager", #selector(AppDelegate.hideFrost(_:)), key: "h", target: target))
         app.addItem(item("Hide Others", #selector(AppDelegate.hideOthers(_:)), key: "h",
                          modifiers: [.command, .option], target: target))
         app.addItem(item("Show All", #selector(AppDelegate.showAll(_:)), target: target))
         app.addItem(.separator())
-        app.addItem(item("Quit Frost", #selector(NSApplication.terminate(_:)), key: "q"))
+        app.addItem(item("Quit Menubar Manager", #selector(NSApplication.terminate(_:)), key: "q"))
 
         let edit = submenu(in: main, title: "Edit")
         edit.addItem(item("Undo", Selector(("undo:")), key: "z"))

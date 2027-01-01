@@ -4,7 +4,7 @@ import FrostCore
 import QuartzCore
 
 /// Debug-only frame timing probe for window interactions (e.g. switching settings tabs), enabled with
-/// `FROST_TEST_FRAME_PROBE=1` (`make vm-run FROST_ENV="FROST_TEST_FRAME_PROBE=1"`).
+/// `MENUBAR_MANAGER_TEST_FRAME_PROBE=1`.
 ///
 /// `mark(_:in:)` starts a measurement window: a display link on the window ticks on the main run loop once per refresh,
 /// so a gap between ticks is time the main thread could not produce a frame (a hitch). After `duration` it logs the
@@ -15,17 +15,17 @@ import QuartzCore
 /// checkpoint (`notes=<name>@<ms after the mark>`) to the current measurement.
 @MainActor
 final class FrameProbe: NSObject {
-    static let isEnabled = ProcessInfo.processInfo.environment["FROST_TEST_FRAME_PROBE"] == "1"
+    static let isEnabled = ProcessInfo.processInfo.environment["MENUBAR_MANAGER_TEST_FRAME_PROBE"] == "1"
 
     private static var current: FrameProbe?
     private static var isTriggerInstalled = false
 
     /// Lets a test tool start a measurement without interacting with the window (a baseline):
-    /// post the distributed notification `dev.frost.Frost.frameProbe` with the label as its object.
+    /// post the distributed notification `dev.lubelski.menubar-manager.frameProbe` with the label as its object.
     static func installTrigger(window: NSWindow) {
         guard isEnabled, !isTriggerInstalled else { return }
         isTriggerInstalled = true
-        DistributedNotificationCenter.default().addObserver(forName: .init("dev.frost.Frost.frameProbe"), object: nil,
+        DistributedNotificationCenter.default().addObserver(forName: .init("dev.lubelski.menubar-manager.frameProbe"), object: nil,
                                                             queue: .main) { [weak window] note in
             let label = note.object as? String ?? "trigger"
             MainActor.assumeIsolated {

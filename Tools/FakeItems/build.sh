@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build FakeItems.app (dev.frost.FakeItems), FakeItemsB.app (dev.frost.FakeItemsB) and FakeItemsDemo.app
-# (dev.frost.FakeItemsDemo, shown as "Menu Extras", for README recordings)
+# Build FakeItems.app (dev.lubelski.menubar-manager.FakeItems), FakeItemsB.app (dev.lubelski.menubar-manager.FakeItemsB) and FakeItemsDemo.app
+# (dev.lubelski.menubar-manager.FakeItemsDemo, shown as "Menu Extras", for README recordings)
 # from main.swift into build/FakeItems/, ad-hoc signed. Host build only; the apps
 # are meant to run inside the test VM (scripts/vm/vm-fake-items.sh).
 set -euo pipefail
@@ -9,8 +9,8 @@ out="$here/../../build/FakeItems"
 mkdir -p "$out"
 bin="$out/FakeItems-bin"
 swiftc -swift-version 6 -O -target arm64-apple-macos26.0 -o "$bin" "$here/main.swift"
-for spec in "FakeItems:dev.frost.FakeItems:FakeItems" "FakeItemsB:dev.frost.FakeItemsB:FakeItemsB" \
-  "FakeItemsDemo:dev.frost.FakeItemsDemo:Menu Extras"; do
+for spec in "FakeItems:dev.lubelski.menubar-manager.FakeItems:FakeItems" "FakeItemsB:dev.lubelski.menubar-manager.FakeItemsB:FakeItemsB" \
+  "FakeItemsDemo:dev.lubelski.menubar-manager.FakeItemsDemo:Menu Extras"; do
   IFS=: read -r name id display <<<"$spec"
   app="$out/$name.app"
   rm -rf "$app"; mkdir -p "$app/Contents/MacOS"
