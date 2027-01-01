@@ -24,14 +24,7 @@ public enum MenuBarOrderTable {
         return write(placed)
     }
 
-    /// Gives `item` its earlier number back.
-    static func restore(_ item: String, to position: Double?) {
-        guard var table = read() else { return }
-        table[item] = position
-        _ = write(table)
-    }
-
-    private static func write(_ table: [String: Double]) -> Bool {
+    static func write(_ table: [String: Double]) -> Bool {
         CFPreferencesSetAppValue(key, table as CFDictionary, domain)
         return CFPreferencesAppSynchronize(domain)
     }
@@ -79,8 +72,9 @@ public enum MenuBarOrderTable {
         return [:]
     }
 
-    private static func ownerNames(pid: pid_t) -> [String] {
+    static func ownerNames(pid: pid_t) -> [String] {
         let app = NSRunningApplication(processIdentifier: pid)
-        return [app?.bundleIdentifier, app?.executableURL?.lastPathComponent, app?.localizedName].compactMap { $0 }
+        let own = pid == getpid() ? ProcessInfo.processInfo.processName : nil
+        return [app?.bundleIdentifier, app?.executableURL?.lastPathComponent, app?.localizedName, own].compactMap { $0 }
     }
 }

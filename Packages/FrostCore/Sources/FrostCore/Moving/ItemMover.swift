@@ -7,6 +7,8 @@ public enum ItemMoveError: Error, Equatable, Sendable {
     case didNotMove
     /// macOS 27: it isn't known which entry of the order table is the item's or its neighbour's, so nothing was moved.
     case entryUnknown
+    /// macOS 27: macOS doesn't lay the bar out again when the order table changes, so no icon can be moved.
+    case orderIgnored
     /// Another move transaction (an editor drag-and-drop or a Frost Bar click forward) is in progress.
     case busy
     /// The Frost icon can't be found (`controlWindows` not injected / not in the scan results / not on screen).
@@ -133,6 +135,14 @@ public final class ItemMover {
     /// Used instead of the window list, which has nothing to say there.
     public var axItems: () -> [MenuBarItem] = { [] }
     public var axRefresh: () async -> Void = {}
+
+    /// The order table and the pairs of icons and entries. Replaced in tests.
+    var readOrderTable: () -> [String: Double]? = MenuBarOrderTable.read
+    var writeOrderTable: ([String: Double]) -> Bool = MenuBarOrderTable.write
+    var orderTableNames = OrderTableNames.shared
+    /// macOS didn't apply the last change to the order table. That happens when its preferences service restarts:
+    /// `MenuBarAgent` then doesn't hear about changes until it restarts too, for example at the next login.
+    public private(set) var isOrderIgnored = false
 
     public init(scanner: MenuBarItemScanner) { self.scanner = scanner }
 
@@ -346,13 +356,13 @@ public final class ItemMover {
 
             // Prototype: write the system's order table instead of dragging. No drag follows a failed write.
             let controls = controlWindows()
-            var table = MenuBarOrderTable.read() ?? [:]
+            var table = readOrderTable() ?? [:]
             func tableKey(_ wanted: MenuBarItem) -> String? {
                 for name in FrostControlLocator.accessibilityTitles
                 where AXMenuBarInventory.ownWindowID(autosaveName: name) == wanted.windowID {
                     return MenuBarOrderTable.ownKey(autosaveName: name, in: table)
                 }
-                return OrderTableNames.shared.entry(of: wanted, among: items, in: table)
+                return orderTableNames.entry(of: wanted, among: items, in: table)
             }
             let side: MenuBarOrderTable.Side = if case .leftOf = destination { .left } else { .right }
             var itemKey = tableKey(item), targetKey = tableKey(target)
@@ -361,7 +371,7 @@ public final class ItemMover {
             while itemKey == nil || targetKey == nil, ContinuousClock.now < deadline, !isShuttingDown {
                 try await Task.sleep(for: .milliseconds(500))
                 await axRefresh()
-                table = MenuBarOrderTable.read() ?? [:]
+                table = readOrderTable() ?? [:]
                 itemKey = tableKey(item)
                 targetKey = tableKey(target)
             }
@@ -373,28 +383,88 @@ public final class ItemMover {
                 throw ItemMoveError.entryUnknown
             }
             let before = table[itemKey]
-            let wrote = MenuBarOrderTable.place(itemKey, side, of: targetKey)
+            let wrote = MenuBarOrderTable.placing(itemKey, side, of: targetKey, in: table).map(writeOrderTable) ?? false
             FrostLog.mover.notice("""
                 order table: \(itemKey, privacy: .public) \(String(describing: side), privacy: .public) \
                 of \(targetKey, privacy: .public), written: \(wrote, privacy: .public)
                 """)
             if wrote {
-                for _ in 0..<15 {
-                    try? await Task.sleep(for: .milliseconds(100))
-                    await axRefresh()
-                    if Self.isSatisfiedOn27(itemID, destination, frames: Self.frames(of: axItems()), controls: controls) {
-                        FrostLog.mover.notice("order table: verified")
-                        return
-                    }
+                let isInPlace = { Self.isSatisfiedOn27(itemID, destination, frames: Self.frames(of: self.axItems()), controls: controls) }
+                if await waitForOrder(isInPlace) {
+                    isOrderIgnored = false
+                    FrostLog.mover.notice("order table: verified")
+                    return
                 }
-                // Something else moved, or nothing did: put it back.
-                MenuBarOrderTable.restore(itemKey, to: before)
-                OrderTableNames.shared.forget(itemKey)
+                let order = Self.order(of: items), newOrder = Self.order(of: axItems())
+                restoreOrder(of: itemKey, to: before)
+                if Self.didAnotherMove(than: itemID, from: order, to: newOrder) {
+                    orderTableNames.forget(itemKey)
+                } else if order == newOrder {
+                    await checkOrderIsApplied()
+                    if isOrderIgnored { throw ItemMoveError.orderIgnored }
+                    orderTableNames.doubt(itemKey)
+                }
             }
             tally.record(.failed)
             continue
         }
         throw ItemMoveError.didNotMove
+    }
+
+    /// Whether macOS applies changes to the order table, tried on the app's own Hidden divider: its entry is certain, and
+    /// swapping its two halves can't be seen. Sets `isOrderIgnored`, or leaves it when that can't be tried.
+    public func checkOrderIsApplied() async {
+        let divider = FrostControlLocator.accessibilityHiddenTitle, pair = divider + FrostControlLocator.pairSuffix
+        let ids = (AXMenuBarInventory.ownWindowID(autosaveName: divider), AXMenuBarInventory.ownWindowID(autosaveName: pair))
+        /// Whether the pair is left of the divider; nil when either isn't there.
+        func isPairLeft() -> Bool? {
+            let frames = Self.frames(of: axItems())
+            guard let divider = frames[ids.0], let pair = frames[ids.1] else { return nil }
+            return pair.midX < divider.midX
+        }
+        await axRefresh()
+        guard let table = readOrderTable(), let wasLeft = isPairLeft(),
+              let dividerKey = MenuBarOrderTable.ownKey(autosaveName: divider, in: table),
+              let pairKey = MenuBarOrderTable.ownKey(autosaveName: pair, in: table), let before = table[pairKey],
+              let swapped = MenuBarOrderTable.placing(pairKey, wasLeft ? .right : .left, of: dividerKey, in: table),
+              writeOrderTable(swapped) else { return }
+        isOrderIgnored = !(await waitForOrder { isPairLeft() == !wasLeft })
+        restoreOrder(of: pairKey, to: before)
+        if isOrderIgnored {
+            FrostLog.mover.error("order table: macOS doesn't apply changes to it")
+        } else {
+            _ = await waitForOrder { isPairLeft() == wasLeft }
+        }
+    }
+
+    /// Waits up to 1.5 seconds for macOS to lay the bar out again.
+    private func waitForOrder(_ isReached: () -> Bool) async -> Bool {
+        for _ in 0..<15 {
+            try? await Task.sleep(for: orderPoll)
+            await axRefresh()
+            if isReached() { return true }
+        }
+        return false
+    }
+
+    var orderPoll: Duration = .milliseconds(100)
+
+    /// Gives an entry its earlier number back.
+    private func restoreOrder(of entry: String, to position: Double?) {
+        guard var table = readOrderTable() else { return }
+        table[entry] = position
+        _ = writeOrderTable(table)
+    }
+
+    private nonisolated static func order(of items: [MenuBarItem]) -> [CGWindowID] {
+        items.filter { $0.frame.width > 0 }.sorted { ($0.frame.midX, $0.windowID) < ($1.frame.midX, $1.windowID) }
+            .map(\.windowID)
+    }
+
+    /// Whether the icons other than `itemID` changed places. Icons that came or went meanwhile don't count.
+    nonisolated static func didAnotherMove(than itemID: CGWindowID, from old: [CGWindowID], to new: [CGWindowID]) -> Bool {
+        let common = Set(old).intersection(new).subtracting([itemID])
+        return old.filter(common.contains) != new.filter(common.contains)
     }
 
     /// How long a move waits for an entry to be known.
