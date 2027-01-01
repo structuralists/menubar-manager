@@ -35,7 +35,7 @@ enum OwnItemDrag {
     }
 
     private nonisolated static func postNow(itemCenter: CGPoint, toX: CGFloat, steps: Int) -> Result {
-        let source = CGEventSource(stateID: .hidSystemState)
+        let drag = SyntheticCommandDrag()
         // The user's own input wins: if they press a mouse button while Frost is placing its own items, the drag ends
         // at once (the mouse-up is still posted, so nothing is left held) instead of carrying their click along for
         // the rest of the gesture. The same rule `ItemMover.moveDirect` follows.
@@ -45,9 +45,7 @@ enum OwnItemDrag {
         defer { concealment.end(warpingTo: saved) }
 
         func post(_ type: CGEventType, _ point: CGPoint) -> Bool {
-            guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point,
-                                      mouseButton: .left) else { return false }
-            event.flags = .maskCommand
+            guard let event = drag.event(type, at: point) else { return false }
             event.post(tap: .cgSessionEventTap)
             return true
         }

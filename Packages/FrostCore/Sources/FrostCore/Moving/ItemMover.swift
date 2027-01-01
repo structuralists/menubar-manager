@@ -468,16 +468,11 @@ public final class ItemMover {
         var report = PostedDirectDrag()
         guard !UserMouseButtons.isAnyHeld else { return report }
         let presses = UserMouseButtons.pressCount
-        let source = CGEventSource(stateID: .hidSystemState)
+        let drag = SyntheticCommandDrag()
         report.savedCursor = CGEvent(source: nil)?.location
         let concealment = CursorConcealment.begin()
 
-        func event(_ type: CGEventType, _ point: CGPoint) -> CGEvent? {
-            guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point,
-                                      mouseButton: .left) else { return nil }
-            event.flags = .maskCommand
-            return event
-        }
+        func event(_ type: CGEventType, _ point: CGPoint) -> CGEvent? { drag.event(type, at: point) }
         // No window-ID field: on 27 it routes nothing, the drag follows the pointer.
         guard let move = event(.mouseMoved, mouseDown), let down = event(.leftMouseDown, mouseDown) else {
             concealment.end(warpingTo: report.savedCursor)
