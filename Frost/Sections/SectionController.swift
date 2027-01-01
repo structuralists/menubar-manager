@@ -216,7 +216,7 @@ final class SectionController {
         // behind the overflow chevron on a busy bar — until the next launch.
         observeAccessibilityForPlacement()
         placementTask = Task { [weak self] in
-            for attempt in 1...Self.placementAttempts {
+            for (attempt, delay) in Self.placementRetryDelays.enumerated() {
                 let placed = await self?.placeOwnItemsWhenPossible()
                 guard let self else { return }
                 // Placement only counts as done when the items really ended up where they belong (read back from
@@ -228,8 +228,8 @@ final class SectionController {
                     break
                 }
                 if Task.isCancelled { break }
-                FrostLog.sections.notice("placement attempt \(attempt, privacy: .public) did not take; trying again")
-                try? await Task.sleep(for: Self.placementRetryDelay)
+                FrostLog.sections.notice("placement attempt \(attempt + 1, privacy: .public) did not take; trying again")
+                try? await Task.sleep(for: delay)
             }
             self?.placementTask = nil
         }
@@ -388,7 +388,7 @@ final class SectionController {
         var targetKey = ownName.flatMap { MenuBarOrderTable.ownKey(autosaveName: $0, in: table) }
         if case .trailingSystemItem = anchor { targetKey = "module:BentoBox-0" }
         if targetKey == nil, let item = scanner.items.first(where: { $0.windowID == id }) {
-            targetKey = MenuBarOrderTable.key(of: item, among: scanner.items, in: table)
+            targetKey = OrderTableNames.shared.entry(of: item, among: scanner.items, in: table)
         }
         let side: MenuBarOrderTable.Side = if case .right = anchor { .right } else { .left }
         let wrote = targetKey.map { MenuBarOrderTable.place(itemKey, side, of: $0) } ?? false
@@ -406,7 +406,9 @@ final class SectionController {
     @ObservationIgnored private var placementCorrection: CGFloat = 0
 
     static let placementAttempts = 3
-    static let placementRetryDelay: Duration = .seconds(5)
+    /// After each failed placement. The icon a divider goes beside can be one whose entry isn't known until macOS writes
+    /// the order table, about ten seconds after an icon appears (`OrderTableNames`). So the last tries come after that.
+    static let placementRetryDelays: [Duration] = [.seconds(5), .seconds(5), .seconds(15), .seconds(15), .zero]
 
     private func ownID(_ name: String) -> CGWindowID { AXMenuBarInventory.ownWindowID(autosaveName: name) }
 
@@ -755,6 +757,8 @@ final class SectionController {
 
     /// Whether the dividers are currently held narrow for a move (`revealingForMove`).
     @ObservationIgnored private var isRevealedForMove = false
+    /// Since when every section has been shown (nil: one is hidden).
+    @ObservationIgnored private(set) var everythingShownSince: ContinuousClock.Instant?
     var usesLiveAccessibilityOrder: Bool { isEditing || isRevealedForMove || state == .expandedAll }
 
     /// Temporarily expands to at least `target` and waits for frames to settle (fast detection via `waitForFastSettle`,
@@ -815,6 +819,7 @@ final class SectionController {
 
     private func applyLengths() {
         guard let hidden, let alwaysHidden else { return }
+        everythingShownSince = usesLiveAccessibilityOrder ? everythingShownSince ?? .now : nil
         if isRevealedForMove {
             hidden.mode = .zero
             alwaysHidden.mode = .zero

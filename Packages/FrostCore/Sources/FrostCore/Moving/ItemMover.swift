@@ -5,6 +5,8 @@ public enum ItemMoveError: Error, Equatable, Sendable {
     case targetNotFound
     case immovable
     case didNotMove
+    /// macOS 27: it isn't known which entry of the order table is the item's or its neighbour's, so nothing was moved.
+    case entryUnknown
     /// Another move transaction (an editor drag-and-drop or a Frost Bar click forward) is in progress.
     case busy
     /// The Frost icon can't be found (`controlWindows` not injected / not in the scan results / not on screen).
@@ -182,7 +184,8 @@ public final class ItemMover {
     /// close, so a move the user isn't waiting for (moving an item back) doesn't close the menu they just opened.
     public func move(_ itemID: CGWindowID, to destination: MoveDestination,
                      until completion: Completion = .settled, cursor: CursorDisposition = .restore,
-                     yieldingToMenus: Bool = false) async throws {
+                     yieldingToMenus: Bool = false, waitingForEntry: Bool = true) async throws {
+        entryWait = waitingForEntry ? Self.entryTimeout : .zero
         try await move(itemID, to: destination, attempts: maxAttempts, checkingControls: true, completion: completion,
                        cursor: cursor, yieldingToMenus: yieldingToMenus)
     }
@@ -343,21 +346,38 @@ public final class ItemMover {
 
             // Prototype: write the system's order table instead of dragging. No drag follows a failed write.
             let controls = controlWindows()
-            let table = MenuBarOrderTable.read() ?? [:]
+            var table = MenuBarOrderTable.read() ?? [:]
             func tableKey(_ wanted: MenuBarItem) -> String? {
                 for name in ["Frost27.HiddenDivider", "Frost27.HiddenDivider.Pair", "Frost27.AlwaysHiddenDivider",
                              "Frost27.AlwaysHiddenDivider.Pair", "FrostIcon"]
                 where AXMenuBarInventory.ownWindowID(autosaveName: name) == wanted.windowID {
                     return MenuBarOrderTable.ownKey(autosaveName: name, in: table)
                 }
-                return MenuBarOrderTable.key(of: wanted, among: items, in: table)
+                return OrderTableNames.shared.entry(of: wanted, among: items, in: table)
             }
             let side: MenuBarOrderTable.Side = if case .leftOf = destination { .left } else { .right }
-            let itemKey = tableKey(item), targetKey = tableKey(target)
-            let wrote = if let itemKey, let targetKey { MenuBarOrderTable.place(itemKey, side, of: targetKey) } else { false }
+            var itemKey = tableKey(item), targetKey = tableKey(target)
+            // An icon that just appeared gets paired once macOS has written the table, about ten seconds later.
+            let deadline = ContinuousClock.now + entryWait
+            while itemKey == nil || targetKey == nil, ContinuousClock.now < deadline, !isShuttingDown {
+                try await Task.sleep(for: .milliseconds(500))
+                await axRefresh()
+                table = MenuBarOrderTable.read() ?? [:]
+                itemKey = tableKey(item)
+                targetKey = tableKey(target)
+            }
+            guard let itemKey, let targetKey else {
+                FrostLog.mover.notice("""
+                    order table: no certain entry for \(itemKey == nil ? itemID : destination.targetWindowID, privacy: .public); \
+                    nothing was moved
+                    """)
+                throw ItemMoveError.entryUnknown
+            }
+            let before = table[itemKey]
+            let wrote = MenuBarOrderTable.place(itemKey, side, of: targetKey)
             FrostLog.mover.notice("""
-                order table: \(itemKey ?? "unknown item", privacy: .public) \(String(describing: side), privacy: .public) \
-                of \(targetKey ?? "unknown target", privacy: .public), written: \(wrote, privacy: .public)
+                order table: \(itemKey, privacy: .public) \(String(describing: side), privacy: .public) \
+                of \(targetKey, privacy: .public), written: \(wrote, privacy: .public)
                 """)
             if wrote {
                 for _ in 0..<15 {
@@ -368,12 +388,19 @@ public final class ItemMover {
                         return
                     }
                 }
+                // Something else moved, or nothing did: put it back.
+                MenuBarOrderTable.restore(itemKey, to: before)
+                OrderTableNames.shared.forget(itemKey)
             }
             tally.record(.failed)
             continue
         }
         throw ItemMoveError.didNotMove
     }
+
+    /// How long a move waits for an entry to be known.
+    static let entryTimeout: Duration = .seconds(12)
+    private var entryWait = ItemMover.entryTimeout
 
     /// Whether a direct drag has reached its destination.
     ///

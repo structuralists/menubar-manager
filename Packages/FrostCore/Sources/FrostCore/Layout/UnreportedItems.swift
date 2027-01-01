@@ -10,11 +10,15 @@ public struct UnreportedItems: Sendable {
     /// Each icon as the bar last reported it in this run: its size and names.
     private var lastReported: [ItemIdentity: MenuBarItem] = [:]
 
+    /// Icons that stayed missing while every icon was drawn: their app no longer has them.
+    private var gone: Set<CGWindowID> = []
+
     public init() {}
 
     public mutating func observe(_ items: [MenuBarItem]) {
         for item in items where item.isReported && item.frame.width > 0 {
             if let identity = item.identity { lastReported[identity] = item }
+            gone.remove(item.windowID)
         }
     }
 
@@ -22,12 +26,13 @@ public struct UnreportedItems: Sendable {
     ///   - sections: the remembered arrangement.
     ///   - items: what the bar reports now.
     ///   - running: the process of each running app, by bundle ID.
+    ///   - isEverythingDrawn: nothing is hidden at the moment, so what is missing is gone until it is reported again.
     /// - Returns: the missing icons, in a stable order. Their IDs are the ones a scan would give them, so an icon that
     ///   is reported again keeps its tile and its picture.
-    public func items(sections: [ItemIdentity: MenuBarSection], reported items: [MenuBarItem],
-                      running: [String: pid_t]) -> [MenuBarItem] {
+    public mutating func items(sections: [ItemIdentity: MenuBarSection], reported items: [MenuBarItem],
+                      running: [String: pid_t], isEverythingDrawn: Bool = false) -> [MenuBarItem] {
         let reported = Set(items.compactMap(\.identity))
-        return sections.compactMap { identity, section -> MenuBarItem? in
+        let missing = sections.compactMap { identity, section -> MenuBarItem? in
             guard section != .visible, !identity.isLegacy, !reported.contains(identity),
                   let pid = running[identity.bundleID] else { return nil }
             let last = lastReported[identity]
@@ -38,7 +43,8 @@ public struct UnreportedItems: Sendable {
                                axTitle: last?.axTitle, axIdentifier: last?.axIdentifier, identityKey: identity.key,
                                isReported: false)
         }
-        .sorted { ($0.frame.minX, $0.bundleID ?? "", $0.identityKey ?? "")
+        if isEverythingDrawn { gone.formUnion(missing.map(\.windowID)) }
+        return missing.filter { !gone.contains($0.windowID) }.sorted { ($0.frame.minX, $0.bundleID ?? "", $0.identityKey ?? "")
             < ($1.frame.minX, $1.bundleID ?? "", $1.identityKey ?? "") }
     }
 

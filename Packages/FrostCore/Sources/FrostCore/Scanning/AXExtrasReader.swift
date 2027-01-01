@@ -17,10 +17,12 @@ public enum AXExtrasReader {
     /// single hung app uses up the full 0.25 s AX timeout, and reading everything takes about 300 ms. Requires
     /// Accessibility permission; returns an empty array without it.
     @MainActor
-    public static func readAllInBackground() async -> [AXItemInfo] {
+    ///
+    /// `isComplete`: every icon is drawn, so one that is missing is gone (`StableIdentityKeys`).
+    public static func readAllInBackground(isComplete: Bool = false, order: OrderTableKeys? = nil) async -> [AXItemInfo] {
         guard AXIsProcessTrusted() else { return [] }
         let apps = runningApps()
-        return await Task.detached(priority: .userInitiated) { readAll(apps) }.value
+        return await Task.detached(priority: .userInitiated) { readAll(apps, isComplete: isComplete, order: order) }.value
     }
 
     /// Running apps with a bundle ID, skipping this process: AX messages sent to yourself short-circuit in-process
@@ -37,9 +39,13 @@ public enum AXExtrasReader {
 
     /// Synchronously reads the menu bar extras of `apps`. Callable from any thread (blocks the calling thread);
     /// don't call it on the main thread.
-    public static func readAll(_ apps: [RunningApp]) -> [AXItemInfo] {
+    public static func readAll(_ apps: [RunningApp], isComplete: Bool = false,
+                               order: OrderTableKeys? = nil) -> [AXItemInfo] {
         guard AXIsProcessTrusted() else { return [] }
+        StableIdentityKeysByProcess.shared.keepOnly(Set(apps.map(\.pid)))
         var result: [AXItemInfo] = []
+        typealias Child = (frame: CGRect?, description: String?, title: String?, attributes: AXItemAttributes)
+        var readApps: [(app: RunningApp, children: [AXUIElement], read: [Child], derived: [String])] = []
         for app in apps {
             let element = AXUIElementCreateApplication(app.pid)
             AXUIElementSetMessagingTimeout(element, messagingTimeout)
@@ -47,7 +53,7 @@ public enum AXExtrasReader {
                   let children: [AXUIElement] = copy(extrasBar(bar), kAXChildrenAttribute) else { continue }
             // Every child's identifying attributes first (zero-size ones too): identity keys depend on the app's whole
             // list of extras (`ItemIdentityKey`).
-            let read = children.map { child in
+            let read: [Child] = children.map { child in
                 AXUIElementSetMessagingTimeout(child, messagingTimeout)
                 let description: String? = copy(child, kAXDescriptionAttribute)
                 let title: String? = copy(child, kAXTitleAttribute)
@@ -55,7 +61,22 @@ public enum AXExtrasReader {
                                                   description: description, help: copy(child, kAXHelpAttribute))
                 return (frame: frame(of: child), description: description, title: title, attributes: attributes)
             }
-            let keys = ItemIdentityKey.keys(for: read.map(\.attributes))
+            readApps.append((app, children, read, ItemIdentityKey.keys(for: read.map(\.attributes))))
+        }
+        // Every app first: telling an app's icons apart can take the other apps' icons (`OrderTableKeys`).
+        let byOrder = order?.keys(for: readApps.flatMap { entry in
+            zip(entry.read, entry.derived).map {
+                OrderTableKeys.Icon(bundleID: entry.app.bundleID, derivedKey: $1, frame: $0.frame ?? .zero)
+            }
+        }) ?? [:]
+        var offset = 0
+        for (app, children, read, derived) in readApps {
+            let own = Dictionary(uniqueKeysWithValues: children.indices.compactMap { index in
+                byOrder[offset + index].map { (index, $0) }
+            })
+            offset += children.count
+            let keys = StableIdentityKeysByProcess.shared.keys(pid: app.pid, for: children, derived: derived,
+                                                               byOrder: own, isComplete: isComplete)
             let numberedKeys = ItemIdentityKey.numberedKeys(for: read.map(\.attributes))
             for (child, (key, numberedKey)) in zip(read, zip(keys, numberedKeys)) {
                 guard let frame = child.frame else { continue }
@@ -101,7 +122,8 @@ public enum AXExtrasReader {
                                     description: copy(child, kAXDescriptionAttribute),
                                     help: copy(child, kAXHelpAttribute))
         }
-        let keys = ItemIdentityKey.keys(for: attributes)
+        let keys = StableIdentityKeysByProcess.shared.keys(
+            pid: pid, for: children, derived: ItemIdentityKey.keys(for: attributes), isComplete: false)
         guard let index = keys.firstIndex(of: identityKey) else { return nil }
         return children[index]
     }
