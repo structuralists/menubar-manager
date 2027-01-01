@@ -240,7 +240,7 @@ MENUBAR_MANAGER_FEED_URL="https://github.com/$REPO/releases/latest/download/appc
 MENUBAR_MANAGER_PUBLIC_KEY="$PUBLIC_KEY" \
   ./scripts/bundle.sh
 
-APP="build/menubar-manager.app"
+APP="build/Menubar Manager.app"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 
@@ -278,5 +278,5 @@ fi
 
 git tag "$TAG"
 git push origin "$TAG"
-gh release create "$TAG" "$ZIP" "$OUT/appcast.xml" --repo "$REPO" --title "menubar-manager $VERSION" --generate-notes
+gh release create "$TAG" "$ZIP" "$OUT/appcast.xml" --repo "$REPO" --title "Menubar Manager $VERSION" --generate-notes
 echo "Released $TAG. Installed copies pick it up at their next update check."

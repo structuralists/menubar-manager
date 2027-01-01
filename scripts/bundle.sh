@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds build/menubar-manager.app, and launches nothing.
+# Builds "build/Menubar Manager.app", and launches nothing.
 #
 # A build with the update feed below is a release build, which scripts/release.sh makes. A build without it never updates
 # itself. Both have the same name and identifier: two menu bar managers at once would move each other's icons.
@@ -17,7 +17,9 @@ NAME="menubar-manager"
 DISPLAY_NAME="Menubar Manager"
 BUNDLE_ID="dev.lubelski.menubar-manager"
 MIN_OS=27.0
-APP="build/$NAME.app"
+# The other apps name this after the repository. macOS shows the file name in its permission prompts and lists, and the
+# app tells people to look for its display name there, so here the two are the same.
+APP="build/$DISPLAY_NAME.app"
 BINARY="$APP/Contents/MacOS/$NAME"
 RESOURCES="$APP/Contents/Resources"
 

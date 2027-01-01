@@ -19,7 +19,7 @@ Requires macOS 27 on Apple silicon.
 Requires Xcode 27.
 
 ```sh
-scripts/bundle.sh    # build/menubar-manager.app
+scripts/bundle.sh    # build/Menubar Manager.app
 swift test
 ```
 
