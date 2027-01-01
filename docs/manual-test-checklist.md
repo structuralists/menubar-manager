@@ -224,37 +224,20 @@ For each item, record: environment (model / displays / macOS version) and result
   and relaunch an app whose item is in the Hidden section, switch Light / Dark Mode, and toggle ⌥: in a high-rate
   recording the panel's top edge and right edge stay put in every frame (it grows and shrinks downward / leftward
   only).
-- [ ] **No visible expansion in the menu bar (user report: "the hidden items expand, then disappear")**: delete the
-  image cache (`rm -rf ~/Library/Caches/dev.lubelski.menubar-manager/items`), relaunch Frost and click the snowflake: the menu bar
-  always looks collapsed (hidden items never appear in it), and after about 0.3 s the app icons in the panel are
-  replaced by real captures in place: each placeholder tile already has the item's width, so the panel neither resizes
-  nor reflows when the captures arrive. The freeze frame covers only the menu bar **to the left of** the snowflake (the
-  snowflake, clock and Control Center stay live). Check frame by frame in a screen recording (VM method: see
-  "Verification techniques" in `docs/testing-vm.md`).
-- [ ] **Live refresh**: put a changing item in the Hidden section (temperature / network speed / timer; in the VM,
-  FakeItems' `FIClock`, whose title increments every second), open the Frost Bar and keep it open for 10 s: its tile
-  updates once per second; other tiles don't jump. An item whose width keeps changing (in the VM, `vm-fake-items.sh
-  launch A 0 net`) keeps the widest width seen while the panel is open (its tile never shrinks back): the panel
-  resizes / reflows at most once per item and open, typically not at all after the first second, and never
-  oscillates. No frame of the recording shows the menu bar left of the snowflake expanded, and the clock
-  (with seconds shown) ticks every second as usual. When the panel closes, the log has a one-line summary
-  `live refresh: N cycle(s) … overlay up … ms` (with `FROST_LIVE_REFRESH_TRACE=1`, one timing line per cycle).
-- [ ] **Pause rules**: with the panel open, move the pointer onto the menu bar left of the snowflake, or hold the mouse
-  button down inside the panel: log `live refresh paused: pointerInMenuBar` / `mouseDown`, and `resumed` after moving
-  away / releasing. It also doesn't expand while a menu is open, a click forward or move is in progress, the layout is
-  being edited, the menu bar is expanded in place, or permissions are missing (`LiveRefreshPolicy`).
+- [ ] **Saved pictures**: the panel shows each hidden item's saved picture, or its app icon when there is none (delete
+  `~/Library/Caches/dev.lubelski.menubar-manager/items` and relaunch to see that). Opening the panel never expands the menu
+  bar.
+- [ ] **When pictures are taken**: put a changing item in the Hidden section (FakeItems' `FIClock`, whose title counts
+  seconds). Its tile keeps the old number however often the panel opens. Open its menu from the panel, close the menu and
+  wait until the item has gone back: the next time the panel opens, the tile shows a newer number. The layout editor
+  updates it too.
 - [ ] **No menu bar flicker (user report: "the menu bar keeps flickering after clicking the snowflake")**: with a
   colorful / gradient wallpaper (not black: nothing is visible on black), open the Frost Bar for 10 s and watch the
   menu bar above the panel and left of the snowflake: no once-per-second brightening / darkening, color shift or glyph
   jitter. VM method: see "Verification techniques" in `docs/testing-vm.md` (the VNC framebuffer is authoritative).
-- [ ] **Click / close during a refresh**: click menu and popover items in the panel while a refresh is in progress:
-  log `activation waits for the live refresh cycle to restore the collapsed state`, the menu / popover opens in the
-  right place, and the item moves back after it closes; reopening the panel continues refreshing as usual. Press Esc
-  during a refresh: the freeze frame is removed right away, the menu bar is collapsed, and no Frost windows are left
-  behind (`panel closed during a live refresh cycle; it will collapse and clean up`).
 - [ ] **Away**: with the panel open, lock the screen or let the displays sleep: the panel closes (log
-  `user away: closing the Frost Bar`) and no live refresh rounds run while away; clicking the snowflake on the lock
-  screen (if shown) doesn't open it; after unlocking it opens normally.
+  `user away: closing the Icon Bar`); clicking the snowflake on the lock screen (if shown) doesn't open it; after
+  unlocking it opens normally.
 - [ ] **Click while another move runs**: launch a new menu bar app (its item lands in Always Hidden and Frost moves it
   to Hidden, see `vm-fake-items.sh`), and right away click an item in the Frost Bar: the click is forwarded once the
   placement finishes (log `activation waits for another move to finish`), not dropped.
@@ -264,39 +247,16 @@ For each item, record: environment (model / displays / macOS version) and result
   `stopped placing new items (the Frost Bar is open)`) and continues once the panel closes.
 - [ ] **Cache first after relaunch**: with an image cache present, relaunch Frost and open the Frost Bar: the panel
   shows cached images as soon as it appears (log `loaded N item image(s) from the disk cache`, written about a second
-  after launch, before the first click), then starts refreshing every second.
-- [ ] **Items under the notch / that don't fit** (a crowded notched display; in the VM, `vm-fake-items.sh launch A 30`
-  and open with ⌥ held so they don't fit even when expanded): items that don't fit show the app icon (or the cached
-  image from the disk cache), and the rest refresh every second as usual (log `captured 17 of 40 item(s)`), at the
-  same pace. If none of the panel's items fit, it stops expanding (`paused: nothingToCapture`) until the set / order of
-  menu bar items or the display configuration changes, or the refresh button is clicked.
-- [ ] **Background capture of items behind the notch** (same setup, image cache deleted:
-  `rm -rf ~/Library/Caches/dev.lubelski.menubar-manager/items`, then relaunch): open the Frost Bar once (log `N item(s) behind the
-  notch`), close it, park the pointer on the desktop and wait: about every 3 s one of them is captured (log
-  `background capture of item <id> (missing): captured, back in its exact slot; … total ~0.6–1.3 s`), never in the first
-  20 s after launch. Reopen the Frost Bar: those tiles now show real images instead of app icons, also after a
-  relaunch (disk cache). Record the menu bar meanwhile (VM: `screencapture -v -C`, compare every frame left of the
-  system items with a frame at rest): no frame shows an item moving, the snowflake shifting, the lifted item's drag
-  image or the pointer; the pointer stays where it was; `dump-status-windows` before and after lists the same order.
-- [ ] **Background capture yields to the user**: it waits (log `background capture waits (<reason>)`, once per reason)
-  while the Frost Bar or the layout editor is open, the menu bar is expanded, a menu is open, a mouse button is held,
-  the pointer is over the menu bar, or the mouse / keyboard was used in the last second. During one: click the frozen
-  snowflake — the item moves back at once (log `a click on the frozen menu bar`, `interrupted, back in its exact
-  slot`) and the Frost Bar opens right after (`handling a Frost icon click taken by a background capture's freeze
-  frame`); press and hold the mouse on the desktop — it moves back once the button is released; neither leaves an item
-  in the Visible section. An interrupted item is retried about 10 s later; a failed one backs off (1, 2, 4… min).
-- [ ] **Quitting with an item moved out puts it back into its exact slot on the next launch (known issue: "it went
-  to the section's edge")**: with `FROST_TEST_OBSCURED_RESTORE_PAUSE_MS=8000`, wait for a background capture to move an
-  item out (`guest-sections` lists it in Visible) and kill Frost (`pkill -9 -x Frost`); `pendingItemReturns.v1` holds
-  the item with its neighbours (`"right"` / `"left"`). Relaunch: it goes back left of its old right neighbour (log
-  `moved … back to hidden (leftOf(<id>)): Frost had moved it out before quitting`), the order is the one before the
-  move out, and the entry is gone. With its neighbours' apps quit meanwhile it goes to the section's edge; a pending
-  return written by 0.3.2 (no neighbours) also goes to the edge.
+  after launch, before the first click).
+- [ ] **Items that don't fit** (a crowded notched display): an item the menu bar has no room for shows its saved picture,
+  or its app icon when there is none.
+- [ ] **Quitting with an item moved out**: open a hidden item's menu from the panel and quit: the item is back in its
+  slot before the app exits. Kill the app instead (`pkill -9 -x menubar-manager`): the next launch puts the item back
+  next to its old neighbours, or at the section's edge when they are gone.
 - [ ] **CPU**: with the panel open for 30 s, Frost's average CPU is well below 15% (about 3–5% measured in the VM); back
   to 0 after closing.
-- [ ] The image cache stays fresh: after expanding the Hidden section in In Menu Bar mode, opening the layout editor,
-  or clicking an item through the Frost Bar, the corresponding cache file
-  (`~/Library/Caches/dev.lubelski.menubar-manager/items/*.png`) is updated.
+- [ ] The image cache stays fresh: after opening the layout editor, or opening an item's menu through the Frost Bar, the
+  corresponding cache file (`~/Library/Caches/dev.lubelski.menubar-manager/items/*.png`) is updated.
 - [ ] **Contrast (the user-reported case)**: dark menu bar (dark wallpaper or Dark Mode, capturing white glyphs) with
   a white window (TextEdit) right below the panel: when the glass gets lighter, monochrome glyphs turn dark and stay
   legible; check a light menu bar / Dark Mode as well. Color icons are shown as-is; only color icons whose outline is
@@ -391,12 +351,8 @@ For each item, record: environment (model / displays / macOS version) and result
   Frost Bar doesn't resize unless an item's width really changed.
 - [ ] The snowflake in the menu bar matches the neighboring Wi‑Fi / Control Center / third-party icons in size and
   weight, and is vertically centered in both light and dark menu bars; it doesn't animate on expand / collapse.
-- [ ] Behavior tab (sections **Menu Bar** and **General**, native switches, no per-row icons): **Show hidden icons**,
-  **Automatically rehide** with **Rehide when you’re done** and **Rehide delay** (both dimmed while rehide is off),
-  **Keep icons in their sections** and
-  **Launch at login** work; an inline error appears if enabling launch at login fails. Switching the display mode
-  changes its one-line explanation instantly: the row keeps its height and the rows below don't move; no overlapping
-  text.
+- [ ] Behavior tab: **Keep icons in their sections** and **Launch at login** work; an inline error appears if enabling
+  launch at login fails.
 - [ ] Layout footer: the Screen Recording notice, the "N icons are off-screen" note and the ⌘-drag tip are separate
   lines that can all show at once and never overlap or cross-fade into each other. The off-screen note appears only
   after the count has stayed above zero for about 5 s and leaves 10 s after it dropped to zero: with FakeItems'
@@ -415,8 +371,7 @@ For each item, record: environment (model / displays / macOS version) and result
 
 ## 7. Displays
 
-- [ ] Notched vs. non-notched displays: sections, expansion and Frost Bar position are correct on both; notched
-  displays default to Frost Bar, non-notched displays to In Menu Bar.
+- [ ] Notched vs. non-notched displays: sections and the Frost Bar's position are correct on both.
 - [ ] With the menu bar set to hide automatically, expand / collapse and the Frost Bar position work normally.
 
 ### 7.1 Multiple displays (real Mac: built-in notched display + external display)
@@ -427,7 +382,7 @@ is clicked / focused. Frost manages the display with the active menu bar (`MenuB
 the "Multiple displays" section of `docs/macos-behavior.md`). This has been verified in the VM with virtual
 displays (same 30 pt height; right / left / very wide left / below); on a real Mac the two menu bars have different
 heights (39 / 30 pt), which takes the height-based path, so what needs verifying is "follows the active menu bar" and
-how the freeze frame and click forwarding behave on the external display.
+how click forwarding behaves on the external display.
 
 Preparation: connect the external display, note the arrangement and each display's resolution in System Settings →
 Displays → Arrange; leave "Displays have separate Spaces" at its default (on). Logs:
@@ -449,16 +404,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
   `click on the Frost icon replica on display <external> did not reach the button; handling it`, and the panel opens
   anyway. It opens exactly once and doesn't open and immediately close (no `ignoring a late Frost icon action`
   followed by a close). Try each once: both directions (external → built-in, built-in → external), left click /
-  right click (menu) / ⌥-click, and In Menu Bar mode, clicking by hand (not synthesized events).
-- [ ] **Snowflake click during a live refresh round** (Display mode Automatic: Frost Bar on the notched display, In Menu
-  Bar on the external one): with the Frost Bar open on the built-in display, click the snowflake on the external
-  display: its Hidden section expands and stays expanded (log `Frost icon clicked during a temporary expansion` /
-  `ending a temporary expansion in state 1` when the click lands during a round); repeat with ⌥: everything expands
-  and stays. The menu bar never visibly expands and collapses on the built-in display.
-- [ ] **No flicker on either display**: keep the panel open on the external display for 10 s (colorful wallpaper, clock
-  showing seconds): no expansion left of the external snowflake, no once-per-second brightness change, and the
-  external clock ticks as usual; the same for the built-in menu bar (its freeze frame covers only the area left of its
-  own snowflake replica). Record each display separately.
+  right click (menu) / ⌥-click, clicking by hand (not synthesized events).
 - [ ] **Click forwarding on the external display**: click a third-party app's menu item in the panel: the item moves
   to the right of the external snowflake and its menu opens on the **external** display; after closing, the item
   returns to the Hidden section (back to a negative x in `dump --all`). Also try popover items (Focus / Battery) and
@@ -475,7 +421,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
   within the external display's rectangle. Open the Frost Bar with the built-in display active: **none** of the
   Hidden items are missing (older versions dropped them).
 - [ ] **Hot-plugging**: unplug the external display with the panel open → the panel closes; unplug it while it has the
-  active menu bar → the log switches back to the built-in display, and the Frost Bar / In Menu Bar work normally;
+  active menu bar → the log switches back to the built-in display, and the Frost Bar works normally;
   everything works again after reconnecting.
 - [ ] **First click after connecting a display**: connect the external display (in the VM: start
   `guest-virtual-display`) and click its snowflake right away (within 2 s): the first click works (log `display
@@ -502,8 +448,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
   (`dropped in the layout editor`). Clicking an item in the Frost Bar (moved out and back) changes nothing. With the
   setting off, a re-added item stays where the system put it.
 - [ ] Open the Frost Bar after a relaunch / reinstall: images from the disk cache are shown directly and the menu bar
-  doesn't expand. Force-quit Frost while it is recapturing (freeze frame showing): the freeze window disappears with
-  the process and the menu bar returns to normal (collapsed after relaunch).
+  doesn't expand.
 - [ ] **Disk cache writes are throttled**: with a changing item (a clock with seconds) in Hidden and the Frost Bar open
   for 2 minutes, its PNG in `~/Library/Caches/dev.lubelski.menubar-manager/items/` is rewritten at most about once a minute
   (`ls -lT`); after closing the panel the file holds the newest capture (and again after quitting).
@@ -527,10 +472,10 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
 VM: `scripts/vm/vm-grant-tcc.sh --revoke screen`, then relaunch Frost (`vm-run.sh`); `--grant screen` restores it.
 Evidence goes under `build/vm-shots/no-screen-recording/`.
 
-- [ ] The Frost Bar opens (Automatic on a notched display, or Frost Bar mode) and shows a tile for every hidden icon:
+- [ ] The Frost Bar opens and shows a tile for every hidden icon:
   the owning app's icon, an SF Symbol for system items (Spotlight, Control Center modules), the text of text items on
-  wide tiles, and a short label under the icon when several icons of one app would look the same. No live refresh
-  runs (log `live refresh: … skipped permissionsMissing`), and the menu bar never expands.
+  wide tiles, and a short label under the icon when several icons of one app would look the same. The menu bar
+  never expands.
 - [ ] Short text items (a seconds counter, a percentage) read in full on their tiles, in the Frost Bar and the layout
   editor.
 - [ ] A small "Grant Screen Recording to see real icons" row sits above the footer; clicking it closes the panel and
@@ -590,9 +535,9 @@ compare the menu bar extras' AX frames and the pixels of the bar (`testing-vm.md
 - [ ] Launch: the log says `managing the menu bar of display …`; the snowflake appears left of the system's items and
   **both divider pairs align with the arranged section boundaries**, after narrow placement and positive own-item
   hits. No `isn't supported` line. Configured Hidden icons are absent in the collapsed framebuffer.
-- [ ] The three states hold: collapsed hides the most, expanded (click) shows more, ⌥-click shows everything. Check it
-  on screenshots of the bar, not on AX frames — a pushed-out icon keeps reporting its old frame.
-- [ ] Frost Bar (left click with the display mode set to Frost Bar): it lists configured Hidden icons in their last revealed
+- [ ] Hidden icons stay out of the menu bar after a click and after an ⌥-click. Check it on screenshots of the bar, not on
+  AX frames — a pushed-out icon keeps reporting its old frame.
+- [ ] Frost Bar (left click): it lists configured Hidden icons in their last revealed
   order, **without a count**, Visible icons or Frost's own dividers. Option-click includes Always Hidden. Its footer
   says "Menu bar icons". Without Screen Recording the tiles show the owning app's icons.
 - [ ] Clicking a hidden tile reveals, moves it right of the snowflake, collapses the others and opens its native menu.
@@ -608,9 +553,6 @@ compare the menu bar extras' AX frames and the pixels of the bar (`testing-vm.md
   menu bar reports`), and the band keeps it after closing and reopening the editor and after relaunching Frost.
 - [ ] A drop into an empty band is not reported as a failure when the icon did move (the destination is one of Frost's
   own dividers, an invisible 8 pt line: "on the divider's hidden side" counts as reached).
-- [ ] In Menu Bar mode, **Rehide when you're done** behaves as in section 3: expanded, picking an entry in a revealed
-  icon's menu (or Esc) collapses once the pointer leaves the menu bar, and ⌘-Tab to another app collapses. Check the
-  collapse on the framebuffer.
 - [ ] **A new app's icons go to Hidden**: launch an app whose icons the bar never had (`vm-fake-items.sh launch B` on a
   VM where FakeItemsB never ran): the bar reveals once (log `checking 2 item(s) that appeared (2 new)`), each icon is
   ⌘-dragged out of the Always Hidden band (`new item … goes in hidden: moved out of alwaysHidden`), the collapsed
@@ -664,7 +606,7 @@ not 26 or 27 until it has been measured). Exercise it in the macOS 26 VM with
 - On macOS 27 Frost cannot tell which icons the menu bar drops: how many leave it depends on what is in your bar, so
   the Frost Bar lists the Hidden section you configured, without claiming physical visibility from AX. The
   layout editor's sections are the arrangement you set there. Forwarding visibly reveals the bar twice to move an
-  item out and return it; no freeze-frame quietness is claimed.
+  item out and return it.
 - On macOS 27, keeping a relaunched icon in its section visibly reveals the bar once to read where the system put it
   (only when an icon you arranged appears, and only while nobody is using the menu bar). Each icon is checked once per
   appearance: one that the app hides and shows again with the same process isn't checked again. An icon whose identity
@@ -681,22 +623,11 @@ not 26 or 27 until it has been measured). Exercise it in the macOS 26 VM with
   brightness that the wallpaper determines: in Light Mode with a dark wallpaper, white glyphs are cached, but still
   under the "light" key. The Frost Bar re-tints monochrome glyphs and the layout editor picks the background by glyph
   brightness, so display is unaffected; a new capture overwrites the old one while the item is on screen.
-- While the Frost Bar is open, for about 0.2 s every second (occasionally about 0.7 s, see below) the menu bar left of
-  the snowflake is a freeze frame: changes there during that time (e.g. menu titles after switching apps, other apps'
-  item updates in the Visible section) appear slightly later; the snowflake and everything to its right (clock,
-  Control Center) are unaffected. The freeze frame passes clicks through, but no refresh happens while the pointer is
-  over that part of the menu bar or a mouse button is held (a cycle in progress ends early).
-- Items behind the notch are captured by moving them out in the background (one at a time, ~1 s each, under a
-  whole-menu-bar freeze frame, while the user isn't using the menu bar). Meanwhile the clock pauses for that second, a
-  click on the menu bar left of (and on) the snowflake is taken by the freeze frame (on the snowflake it is replayed
-  afterwards; elsewhere the user clicks again), and a menu can't be opened over it. Images of such items that change
-  are refreshed only every ~10 minutes; one that turned out not to change isn't recaptured during that run.
-- While an item is changing width (e.g. the digits of a text item changing), the system occasionally takes about
-  0.5 s to apply Frost's collapse length change, and that cycle's freeze frame stays up for about 0.7 s (still no
-  visible expansion).
+- The pictures in the Frost Bar are saved ones: a counter in it can be out of date until its menu is opened from the
+  bar, or the layout editor is.
 
 - Multiple displays have only been verified with virtual displays in the VM (same 30 pt height; right / left / very
-  wide left / below; Frost Bar, freeze frame, click forwarding and layout editor moves with the active menu bar on the
+  wide left / below; Frost Bar, click forwarding and layout editor moves with the active menu bar on the
   secondary display). For a real Mac (39 pt notched display + 30 pt external display), see 7.1.
   Other cases: if the user happens to click another display during a move (the active menu bar changes displays and
   all real windows swap places), that move may fail and is retried / moved back later by the existing mechanisms;
@@ -718,7 +649,7 @@ not 26 or 27 until it has been measured). Exercise it in the macOS 26 VM with
   back as soon as they close.
 - Keeping icons in their sections only remembers the section, not the position within it: a re-added icon goes to
   the section's boundary (right end of Hidden / Always Hidden, right of the snowflake in Visible); only an icon Frost
-  itself had moved out when it quit (a background capture) goes back next to its old neighbours. Icons are recognized
+  itself had moved out when it quit (for a click in the Frost Bar) goes back next to its old neighbours. Icons are recognized
   by app and status item name; when several current items of an app share a name, Frost neither remembers nor
   restores them. A ⌘-drag in the menu bar is noticed at the next scan (e.g. when the menu bar collapses); if Frost
   quits before that, the next launch may move the icon back to its previous section. Moves made while Frost isn't
