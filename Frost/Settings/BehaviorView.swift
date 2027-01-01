@@ -29,8 +29,8 @@ struct BehaviorView: View {
                 if model.isMenuBarSupported && preferences.displayMode != .inline && !model.permissions.canManageItems {
                     HStack(spacing: 12) {
                         InlineNotice(text: RunningOS.usesSystemProtectionOverride
-                                         ? String(localized: "The Frost Bar needs access under Privacy & Security → System & App Protection Override. Until it’s granted, hidden icons expand in the menu bar.")
-                                         : String(localized: "The Frost Bar needs the Accessibility permission. Until it’s granted, hidden icons expand in the menu bar."),
+                                         ? String(localized: "The Icon Bar needs access under Privacy & Security → System & App Protection Override. Until it’s granted, hidden icons expand in the menu bar.")
+                                         : String(localized: "The Icon Bar needs the Accessibility permission. Until it’s granted, hidden icons expand in the menu bar."),
                                      symbol: "info.circle.fill", tint: .secondary)
                         Spacer(minLength: 0)
                         Button("Grant Access") { model.permissions.requestAccessibility() }
@@ -134,7 +134,7 @@ private struct LaunchAtLoginRow: View {
                 InlineNotice(text: errorMessage)
             } else if status == .requiresApproval {
                 HStack(spacing: 8) {
-                    InlineNotice(text: String(localized: "Allow Frost to launch at login in System Settings."),
+                    InlineNotice(text: String(localized: "Allow Menubar Manager to launch at login in System Settings."),
                                  symbol: "exclamationmark.circle.fill",
                                  tint: .secondary)
                     Button("Open Login Items Settings") { SMAppService.openSystemSettingsLoginItems() }
@@ -167,13 +167,13 @@ extension Preferences.DisplayMode {
         switch self {
         case .automatic: String(localized: "Automatic", comment: "Display mode")
         case .inline: String(localized: "In Menu Bar", comment: "Display mode")
-        case .frostBar: String(localized: "Frost Bar", comment: "Display mode")
+        case .frostBar: String(localized: "Icon Bar", comment: "Display mode")
         }
     }
 
     var explanation: String {
         switch self {
-        case .automatic: String(localized: "Uses the Frost Bar on displays with a notch, the menu bar elsewhere.")
+        case .automatic: String(localized: "Uses the Icon Bar on displays with a notch, the menu bar elsewhere.")
         case .inline: String(localized: "Hidden icons expand in the menu bar.")
         case .frostBar: String(localized: "Hidden icons appear in a panel below the menu bar.")
         }

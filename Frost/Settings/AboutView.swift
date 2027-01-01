@@ -21,18 +21,21 @@ struct AboutView: View {
                     }
                 }
 
-                Section("Updates") {
-                    SettingRow(title: "Automatically check for updates",
-                               subtitle: "Checks GitHub Releases once a day and asks before installing.") {
-                        Toggle("Automatically check for updates", isOn: $updates.automaticallyChecksForUpdates)
-                            .labelsHidden().toggleStyle(.switch)
-                    }
-                    LabeledContent {
-                        Button("Check for Updates…") { updates.checkForUpdates() }
-                            .disabled(!updates.canCheckForUpdates)
-                    } label: {
-                        Text(Self.lastCheckedText(updates.lastUpdateCheckDate))
-                            .foregroundStyle(.secondary)
+                // A development build never updates itself.
+                if updates.isAvailable {
+                    Section("Updates") {
+                        SettingRow(title: "Update automatically",
+                                   subtitle: "Checks GitHub Releases once a day, and installs a new version when you aren’t using the app.") {
+                            Toggle("Update automatically", isOn: $updates.updatesAutomatically)
+                                .labelsHidden().toggleStyle(.switch)
+                        }
+                        LabeledContent {
+                            Button("Check for Updates…") { updates.checkForUpdates() }
+                                .disabled(!updates.canCheckForUpdates)
+                        } label: {
+                            Text(Self.lastCheckedText(updates.lastUpdateCheckDate))
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
 
@@ -54,12 +57,12 @@ struct AboutView: View {
             PermissionRow(title: RunningOS.usesSystemProtectionOverride ? "System & App Protection Override" : "Accessibility",
                           subtitle: RunningOS.usesSystemProtectionOverride
                               ? "Required to read, move, and click menu bar icons. Managed in System Settings → Privacy & Security → System & App Protection Override (Choose Apps for specific apps, or Bypass System Protections for all)."
-                              : "Required to move icons and to click them in the Frost Bar.",
+                              : "Required to move icons and to click them in the Icon Bar.",
                           status: permissions.accessibility ? .granted : .notGranted,
                           grant: { permissions.requestAccessibility() })
             if RunningOS.usesScreenRecording {
                 PermissionRow(title: "Screen Recording",
-                              subtitle: "Optional. Shows real icon images instead of app icons. macOS shows a purple dot in the menu bar while Frost captures them.",
+                              subtitle: "Optional. Shows real icon images instead of app icons. macOS shows a purple dot in the menu bar while Menubar Manager captures them.",
                               status: permissions.screenRecording ? .granted
                                   : permissions.isScreenRecordingPromptPending ? .waiting
                                   : permissions.screenRecordingNeedsRelaunch ? .needsRelaunch : .notGranted,
@@ -79,7 +82,7 @@ struct AboutView: View {
                 .resizable()
                 .frame(width: 96, height: 96)
                 .accessibilityHidden(true)
-            Text("Frost")
+            Text("Menubar Manager")
                 .font(.title.weight(.semibold))
             Text(Self.versionString)
                 .font(.callout)
@@ -100,10 +103,14 @@ struct AboutView: View {
         return String(localized: "Last checked: \(formatter.string(from: date))")
     }
 
+    /// "Version 0.1 (412)", and the commit on a development build.
     private static var versionString: String {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "–"
-        return String(localized: "Version \(version)", comment: "About tab: version")
+        let build = info?["CFBundleVersion"] as? String ?? "–"
+        let text = String(localized: "Version \(version) (\(build))", comment: "About tab: version and build number")
+        guard !AppUpdates.hasFeed(info), let commit = info?["MenubarManagerGitCommit"] as? String else { return text }
+        return "\(text), \(commit)"
     }
 }
 
@@ -127,7 +134,7 @@ private struct PermissionRow: View {
 
     var body: some View {
         SettingRow(title: title,
-                   subtitle: status == .needsRelaunch ? "Turn on Frost in System Settings, then relaunch." : subtitle) {
+                   subtitle: status == .needsRelaunch ? "Turn on Menubar Manager in System Settings, then relaunch." : subtitle) {
             switch status {
             case .granted:
                 // Only the checkmark is colored; the word is plain secondary text.

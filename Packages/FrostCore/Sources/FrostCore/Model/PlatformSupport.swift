@@ -49,7 +49,7 @@ public enum PlatformSupport {
         backend(osVersion: osVersion).managesMenuBar
     }
 
-    /// The same, with the Debug-only test hook `FROST_TEST_UNSUPPORTED_OS=1` (read by the app layer) making a supported
+    /// The same, with the Debug-only test hook `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (read by the app layer) making a supported
     /// version behave like an unsupported one, so the unsupported mode can be exercised in the macOS 26 VM.
     public static func isMenuBarSupported(osVersion: OperatingSystemVersion, simulateUnsupported: Bool) -> Bool {
         !simulateUnsupported && isMenuBarSupported(osVersion: osVersion)

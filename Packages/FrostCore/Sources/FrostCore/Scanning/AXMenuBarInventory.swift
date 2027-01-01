@@ -62,7 +62,7 @@ public enum AXMenuBarInventory {
             let id = ownWindowID(autosaveName: item.autosaveName)
             windows.append(RawStatusWindow(windowID: id, frame: item.frame, title: item.autosaveName,
                                            isOnScreen: isOnScreen(item.frame, in: displayBounds)))
-            ownership[id] = AXItemInfo(bundleID: Bundle.main.bundleIdentifier ?? "dev.frost.Frost", pid: getpid(),
+            ownership[id] = AXItemInfo(bundleID: Bundle.main.bundleIdentifier ?? "dev.lubelski.menubar-manager", pid: getpid(),
                                        frame: item.frame, description: item.autosaveName)
         }
 
@@ -104,7 +104,7 @@ public enum AXMenuBarInventory {
 
     /// Stable synthesized window ID of one of Frost's own status items.
     public static func ownWindowID(autosaveName: String) -> CGWindowID {
-        id(from: "dev.frost.Frost\u{1}own\u{1}\(autosaveName)")
+        id(from: "dev.lubelski.menubar-manager\u{1}own\u{1}\(autosaveName)")
     }
 
     /// FNV-1a over the UTF-8 bytes, folded to 32 bits and kept off 0 (`StatusWindowParser` treats 0 as "no window")

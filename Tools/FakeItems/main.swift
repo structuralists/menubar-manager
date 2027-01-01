@@ -2,8 +2,8 @@
 // It creates several status items with distinct autosave names and different
 // widths / behaviours (NSMenu, NSPopover, no-op). The item set is chosen by the
 // bundle identifier, so the same source builds two apps with different owners:
-//   dev.frost.FakeItems   10 items (menus, 2 popovers, 1 no-op, 1 ticking clock, 1 with separate left / right menus)
-//   dev.frost.FakeItemsB  2 items (menus)
+//   dev.lubelski.menubar-manager.FakeItems   10 items (menus, 2 popovers, 1 no-op, 1 ticking clock, 1 with separate left / right menus)
+//   dev.lubelski.menubar-manager.FakeItemsB  2 items (menus)
 // FIClock is dynamic: its title is the number of seconds since launch ("0s", "1s", ...), updated every
 // second, so its width changes at 10 s and 100 s. It exercises Frost Bar's live refresh of hidden items.
 // FAKEITEMS_NET=1 (environment): FIClock shows a network-speed-like text instead ("4KB/s", "503KB/s", ...) that
@@ -291,10 +291,10 @@ let extra = Int(ProcessInfo.processInfo.environment["FAKEITEMS_EXTRA"] ?? "") ??
 let extraSpecs = (0..<extra).map { Spec(autosave: "FIExtra\($0)", title: "Extra \($0)", symbol: nil, behaviour: .menu) }
     + (ProcessInfo.processInfo.environment["FAKEITEMS_LIVE"] == "1" ? liveSpecs : [])
 MainActor.assumeIsolated {
-    if Bundle.main.bundleIdentifier == "dev.frost.FakeItemsDemo" {
+    if Bundle.main.bundleIdentifier == "dev.lubelski.menubar-manager.FakeItemsDemo" {
         controller.install(demoSpecs)
     } else {
-        controller.install((Bundle.main.bundleIdentifier == "dev.frost.FakeItemsB" ? specsB : specsA) + extraSpecs)
+        controller.install((Bundle.main.bundleIdentifier == "dev.lubelski.menubar-manager.FakeItemsB" ? specsB : specsA) + extraSpecs)
     }
 }
 app.run()

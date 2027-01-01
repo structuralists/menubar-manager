@@ -98,10 +98,10 @@ final class FrostBarController {
     /// Set when the item of a finished click forward must stop lingering in the Visible section (the Frost Bar
     /// reopens); quitting cancels the forward instead.
     var endLingerRequested = false
-    /// Environment variable `FROST_LIVE_REFRESH_TRACE=1` (Debug builds, VM measurements only): log timings for every
+    /// Environment variable `MENUBAR_MANAGER_LIVE_REFRESH_TRACE=1` (Debug builds, VM measurements only): log timings for every
     /// round, and items whose frame changed around a strip capture (`ItemImageCapturer.traceStripMismatches`).
     #if DEBUG
-    static let traceCycles = ProcessInfo.processInfo.environment["FROST_LIVE_REFRESH_TRACE"] == "1"
+    static let traceCycles = ProcessInfo.processInfo.environment["MENUBAR_MANAGER_LIVE_REFRESH_TRACE"] == "1"
     #else
     static let traceCycles = false
     #endif
@@ -121,7 +121,7 @@ final class FrostBarController {
                 guard FrostBarIconClick.closesOnSpaceChange(shownAt: self.shownAt, now: .now) else {
                     let phase = self.shownAt == nil ? "still opening" : "just appeared"
                     FrostLog.frostBar.notice("""
-                        active Space changed while the Frost Bar is \(phase, privacy: .public); keeping it open (the \
+                        active Space changed while the Icon Bar is \(phase, privacy: .public); keeping it open (the \
                         panel is on every Space)
                         """)
                     return
@@ -169,12 +169,12 @@ final class FrostBarController {
         case .open(let showAlwaysHidden):
             open(showAlwaysHidden: showAlwaysHidden)
         case .close:
-            close(reason: "Frost icon clicked")
+            close(reason: "Menubar Manager icon clicked")
         case .keepOpening(let showAlwaysHidden), .endStalledWait(let showAlwaysHidden):
             if case .endStalledWait = action {
                 endStalledOpeningWait()
             } else {
-                FrostLog.frostBar.notice("Frost icon clicked while the Frost Bar is opening; keeping it open")
+                FrostLog.frostBar.notice("Menubar Manager icon clicked while the Icon Bar is opening; keeping it open")
             }
             guard showAlwaysHidden == true, !model.showAlwaysHidden else { return }
             if shownAt == nil {
@@ -196,13 +196,13 @@ final class FrostBarController {
         guard let activation = activationTask else {
             let reason = obscuredCaptureTask != nil ? "a background capture" : "the menu bar to settle"
             FrostLog.frostBar.notice("""
-                Frost icon clicked while the Frost Bar has been opening for \(waited, privacy: .public), waiting for \
+                Menubar Manager icon clicked while the Icon Bar has been opening for \(waited, privacy: .public), waiting for \
                 \(reason, privacy: .public); keeping it open
                 """)
             return
         }
         FrostLog.frostBar.notice("""
-            Frost icon clicked while the Frost Bar has been opening for \(waited, privacy: .public), waiting for the \
+            Menubar Manager icon clicked while the Icon Bar has been opening for \(waited, privacy: .public), waiting for the \
             previous click forward; ending that forward
             """)
         activation.cancel()
@@ -240,12 +240,12 @@ final class FrostBarController {
 
     func open(showAlwaysHidden: Bool) {
         guard !isOpen else {
-            FrostLog.frostBar.notice("Frost Bar open ignored: it is already open")
+            FrostLog.frostBar.notice("Icon Bar open ignored: it is already open")
             return
         }
         guard !app.presence.isAway else {
             let reasons = app.presence.presence.reasons.map(\.rawValue).sorted().joined(separator: ", ")
-            FrostLog.frostBar.notice("Frost Bar open ignored: the user is away (\(reasons, privacy: .public))")
+            FrostLog.frostBar.notice("Icon Bar open ignored: the user is away (\(reasons, privacy: .public))")
             return
         }
         isOpen = true
@@ -268,13 +268,13 @@ final class FrostBarController {
             // The previous click forward hasn't finished (e.g. its menu is still open, or it's moving back); wait for
             // it so the layout is final.
             if let activation = self?.activationTask {
-                FrostLog.frostBar.notice("Frost Bar opening: waiting for the click forward in progress")
+                FrostLog.frostBar.notice("Icon Bar opening: waiting for the click forward in progress")
                 await activation.value
             }
             // A background capture of an item behind the notch is moving it (the click that opens the panel was taken
             // by its freeze frame and replayed, or the panel opened another way): wait until it's back in its slot.
             if let capture = self?.obscuredCaptureTask {
-                FrostLog.frostBar.notice("Frost Bar opening: waiting for the background capture in progress")
+                FrostLog.frostBar.notice("Icon Bar opening: waiting for the background capture in progress")
                 await capture.value
             }
             await self?.flushRestoreRetry()
@@ -308,7 +308,7 @@ final class FrostBarController {
         guard isOpen else { return }
         let shown = shownAt.map { "shown for \(LiveRefreshStats.Timing.ms(.now - $0))" } ?? "not shown yet"
         FrostLog.frostBar.notice("""
-            Frost Bar closed (\(String(describing: reason), privacy: .public)); panel \(shown, privacy: .public)
+            Icon Bar closed (\(String(describing: reason), privacy: .public)); panel \(shown, privacy: .public)
             """)
         isOpen = false
         shownAt = nil
@@ -370,7 +370,7 @@ final class FrostBarController {
         if let requested = openRequestedAt {
             let key = panel.isKeyWindow ? "key" : "not key"
             FrostLog.frostBar.notice("""
-                Frost Bar presented \(LiveRefreshStats.Timing.ms(.now - requested), privacy: .public) after the \
+                Icon Bar presented \(LiveRefreshStats.Timing.ms(.now - requested), privacy: .public) after the \
                 click (\(key, privacy: .public))
                 """)
         }
@@ -437,7 +437,7 @@ final class FrostBarController {
             guard let self, self.isOpen else { return false }
             guard let id = self.hoveredTile, self.model.state.items.contains(where: { $0.windowID == id }) else {
                 let hovered = self.hoveredTile.map(String.init) ?? "none"
-                FrostLog.frostBar.debug("right click in the Frost Bar but not on a tile (hovered: \(hovered, privacy: .public))")
+                FrostLog.frostBar.debug("right click in the Icon Bar but not on a tile (hovered: \(hovered, privacy: .public))")
                 return false
             }
             self.activate(id, click: .secondary)
@@ -451,13 +451,13 @@ final class FrostBarController {
                 let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
                 let key = NSApp.keyWindow.map { String(describing: type(of: $0)) } ?? "none"
                 FrostLog.frostBar.notice("""
-                    Frost Bar resigned key (frontmost app \(front, privacy: .public), Frost key window \
+                    Icon Bar resigned key (frontmost app \(front, privacy: .public), Menubar Manager key window \
                     \(key, privacy: .public))
                     """)
                 guard FrostBarIconClick.closesOnResignKey(shownAt: self.shownAt, now: .now) else {
                     let phase = self.shownAt == nil ? "while still opening" : "right after appearing"
                     FrostLog.frostBar.notice("""
-                        keeping the Frost Bar open: it resigned key \(phase, privacy: .public), before the user \
+                        keeping the Icon Bar open: it resigned key \(phase, privacy: .public), before the user \
                         could have switched away
                         """)
                     return
@@ -579,7 +579,7 @@ final class FrostBarController {
             // `NewItemPlacer`).
             global: { [weak self] event in
                 guard !SyntheticEvents.isPostedByFrost(event) else {
-                    FrostLog.frostBar.debug("ignoring Frost's own synthetic mouse event")
+                    FrostLog.frostBar.debug("ignoring Menubar Manager's own synthetic mouse event")
                     return
                 }
                 // On macOS 27 the system owns the menu bar, so even the snowflake's mouse-down reaches the
@@ -604,7 +604,7 @@ final class FrostBarController {
            !event.modifierFlags.contains(.control) {
             return
         }
-        close(reason: "click outside (Frost window)")
+        close(reason: "click outside (Menubar Manager window)")
     }
 
     private func removeMonitors() {

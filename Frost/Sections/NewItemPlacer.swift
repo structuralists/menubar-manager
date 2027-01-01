@@ -382,7 +382,7 @@ final class NewItemPlacer {
                                                           isNew: { self.isNewIcon($0) })
         else {
             FrostLog.newItems.notice("""
-                not checking arranged items: Frost's dividers are not in their usual order in the revealed menu bar
+                not checking arranged items: Menubar Manager's dividers are not in their usual order in the revealed menu bar
                 """)
             if givingUpIfUnreadable {
                 let triage = ArrangedSectionKeeper.triage(items: scanner.items, own: dividers.all,
@@ -414,7 +414,7 @@ final class NewItemPlacer {
             // Earlier moves of this batch changed the bar: read the bands again before choosing the anchor.
             await scanner.refreshOwnership()
             guard let bands = ArrangedSectionKeeper.physicalSections(of: scanner.items, dividers: dividers) else {
-                FrostLog.newItems.notice("Frost's dividers moved out of order; not moving the remaining arranged items")
+                FrostLog.newItems.notice("Menubar Manager's dividers moved out of order; not moving the remaining arranged items")
                 break
             }
             if bands[item.windowID] == restore.to {
@@ -536,7 +536,7 @@ final class NewItemPlacer {
                             FrostLog.newItems.notice("""
                                 moved \(item.bundleID ?? "?", privacy: .public) (\(item.identityKey ?? "?", privacy: .private)) \
                                 back to \(placement.section.rawValue, privacy: .public) \
-                                (\(String(describing: destination), privacy: .public)): Frost had moved it out before quitting
+                                (\(String(describing: destination), privacy: .public)): Menubar Manager had moved it out before quitting
                                 """)
                         case .restore:
                             FrostLog.newItems.notice("""
@@ -553,7 +553,7 @@ final class NewItemPlacer {
                         break
                     } catch ItemMoveError.controlsDisturbed {
                         // Frost's own icons were dragged (routing fell back to position): stop moving the rest.
-                        FrostLog.newItems.error("stopped placing items: Frost's controls were disturbed")
+                        FrostLog.newItems.error("stopped placing items: Menubar Manager's controls were disturbed")
                         break
                     } catch {
                         FrostLog.newItems.error("""
@@ -590,9 +590,9 @@ final class NewItemPlacer {
     /// Why the rest of a batch must wait (nil = go on with the next item).
     private static func stopReason(isShuttingDown: Bool, isMouseButtonPressed: Bool, isPaused: Bool,
                                    isAway: Bool) -> String? {
-        if isShuttingDown { return "Frost is quitting" }
+        if isShuttingDown { return "Menubar Manager is quitting" }
         if isMouseButtonPressed { return "a mouse button is held" }
-        if isPaused { return "the Frost Bar is open or forwarding a click" }
+        if isPaused { return "the Icon Bar is open or forwarding a click" }
         if isAway { return "the user is away" }
         return nil
     }

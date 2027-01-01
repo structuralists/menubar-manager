@@ -7,9 +7,9 @@ import CoreGraphics
 /// (`y = primaryScreenMaxY - frame.maxY`) and passes it in. If no frame matches, falls back to window title ==
 /// autosaveName, an optional extra: titles are empty without Screen Recording, and the frame match needs none.
 public enum FrostControlLocator {
-    public static let iconTitle = "FrostIcon"
-    public static let hiddenSeparatorTitle = "FrostHiddenSeparator"
-    public static let alwaysHiddenSeparatorTitle = "FrostAlwaysHiddenSeparator"
+    public static let iconTitle = "MenubarManagerIcon"
+    public static let hiddenSeparatorTitle = "MenubarManagerHiddenSeparator"
+    public static let alwaysHiddenSeparatorTitle = "MenubarManagerAlwaysHiddenSeparator"
 
     /// Frame match tolerance: midX and width both within ±2 pt.
     public static let tolerance: CGFloat = 2

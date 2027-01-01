@@ -75,7 +75,7 @@ import Testing
     /// the prompt, even when one of its windows appears after the request (a Notification Center banner, the Dock's
     /// window list, ...).
     @Test func alwaysPresentSystemProcessesAreIgnored() {
-        for owner in ["System Settings", "Frost", "Dock", "WindowServer", "Control Center", "Notification Center"] {
+        for owner in ["System Settings", "Menubar Manager", "Dock", "WindowServer", "Control Center", "Notification Center"] {
             let window = Self.window(902, owner: owner, path: "/System/Library/CoreServices/\(owner).app/Contents/MacOS/\(owner)")
             #expect(!PermissionRequest.promptVisible(baseline: [], current: [window]),
                     "\(owner) must not count as the prompt")

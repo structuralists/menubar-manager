@@ -74,7 +74,7 @@ final class ActivationHandOff {
         let frostActive = Self.isFrostActive() ? "yes" : "no"
         FrostLog.activation.notice("""
             yielding activation to \(bundleID, privacy: .public) (pid \(pid)) for its non-menu presentation; \
-            Frost active: \(frostActive, privacy: .public)
+            Menubar Manager active: \(frostActive, privacy: .public)
             """)
         NSApp.yieldActivation(to: target)
         if !target.activate(from: .current, options: []) {
@@ -107,7 +107,7 @@ final class ActivationHandOff {
         case .reactivateFrost:
             let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "?"
             FrostLog.activation.notice(
-                "Frost was frontmost before the hand-off and \(front, privacy: .public) is now; returning to Frost")
+                "Menubar Manager was frontmost before the hand-off and \(front, privacy: .public) is now; returning to Menubar Manager")
             // Cooperative activation doesn't count as user intent here (the frontmost app didn't yield); see
             // `WindowActivation`.
             NSApp.activate(ignoringOtherApps: true)
@@ -130,7 +130,7 @@ final class ActivationHandOff {
                                                                 targetPID: target.processIdentifier, ownPID: getpid())
         else { return }
         userChoseOtherApp = true
-        FrostLog.activation.notice("user clicked another app (pid \(owner ?? 0)) during the hand-off; not returning to Frost")
+        FrostLog.activation.notice("user clicked another app (pid \(owner ?? 0)) during the hand-off; not returning to Menubar Manager")
     }
 
     /// Some displays' `visibleFrame` doesn't exclude the menu bar (some external displays on real hardware, or an

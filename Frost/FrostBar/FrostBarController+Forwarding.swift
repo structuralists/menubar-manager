@@ -95,10 +95,10 @@ extension FrostBarController {
         } catch ItemMoveError.busy {
             FrostLog.frostBar.notice("activate ignored: another move is in progress")
         } catch ItemMoveError.shuttingDown {
-            FrostLog.frostBar.notice("activate ignored: Frost is quitting")
+            FrostLog.frostBar.notice("activate ignored: Menubar Manager is quitting")
         } catch is CancellationError {
             // Only `prepareForTermination` cancels a forward; the icon has been moved back by now.
-            FrostLog.frostBar.notice("activate ended early: Frost is quitting")
+            FrostLog.frostBar.notice("activate ended early: Menubar Manager is quitting")
         } catch {
             FrostLog.frostBar.error("activate failed: \(error, privacy: .public)")
         }
@@ -254,7 +254,7 @@ extension FrostBarController {
         if let restoreError {
             if case ItemMoveError.controlsDisturbed = restoreError {
                 // Routing fell back to position and dragged the Frost icon; retrying would just drag it again.
-                FrostLog.frostBar.error("restore failed: Frost's controls were disturbed; not retrying")
+                FrostLog.frostBar.error("restore failed: Menubar Manager's controls were disturbed; not retrying")
             } else {
                 FrostLog.frostBar.error("restore failed: \(restoreError, privacy: .public); retrying in 1.5 s")
                 scheduleRestoreRetry(plan, controls: controls)

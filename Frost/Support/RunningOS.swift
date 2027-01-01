@@ -5,10 +5,10 @@ import SwiftUI
 /// What this launch of Frost can do with the menu bar, decided once (`PlatformSupport`), and the notice shown when
 /// that is nothing at all.
 enum RunningOS {
-    /// Environment variable `FROST_TEST_UNSUPPORTED_OS=1` (Debug builds, VM testing only): behave as on an
+    /// Environment variable `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (Debug builds, VM testing only): behave as on an
     /// unsupported macOS version, so the notice-only mode can be exercised in the macOS 26 VM.
     #if DEBUG
-    private static let simulated = ProcessInfo.processInfo.environment["FROST_TEST_UNSUPPORTED_OS"] == "1"
+    private static let simulated = ProcessInfo.processInfo.environment["MENUBAR_MANAGER_TEST_UNSUPPORTED_OS"] == "1"
     #else
     private static let simulated = false
     #endif
@@ -39,14 +39,14 @@ enum RunningOS {
     /// The notice's headline (the snowflake's menu, Settings).
     static var title: String {
         String(localized: "This version of macOS isn’t supported yet",
-               comment: "Notice shown on a macOS version Frost can't manage the menu bar on (snowflake menu, Settings)")
+               comment: "Notice shown on a macOS version Menubar Manager can't manage the menu bar on (snowflake menu, Settings)")
     }
 
     /// The notice's explanation, naming the running macOS version.
     static var detail: String {
         let major = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
-        return String(localized: "Frost can’t hide icons on macOS \(major). An update is on the way.",
-                      comment: "Notice shown on a macOS version Frost can't manage the menu bar on; the number is the macOS major version")
+        return String(localized: "Menubar Manager can’t hide icons on macOS \(major). An update is on the way.",
+                      comment: "Notice shown on a macOS version Menubar Manager can't manage the menu bar on; the number is the macOS major version")
     }
 }
 

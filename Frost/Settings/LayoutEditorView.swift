@@ -77,8 +77,8 @@ struct LayoutEditorContent: View {
                                        openSettings: actions.openAccessibilitySettings)
                 case .controlsMissing:
                     EditorPlaceholder(symbol: "rectangle.split.3x1",
-                                      title: "Can’t Find Frost’s Separator",
-                                      message: "Frost’s separator isn’t in the menu bar.\nFrost will retry automatically. If this keeps happening, try relaunching Frost.") {
+                                      title: "Can’t Find Menubar Manager’s Separator",
+                                      message: "Menubar Manager’s separator isn’t in the menu bar.\nMenubar Manager will retry automatically. If this keeps happening, try relaunching Menubar Manager.") {
                         RetryHint(isRetrying: state.isRetrying)
                     }
                 case .ready:
@@ -151,7 +151,7 @@ struct LayoutEditorContent: View {
             if state.sectionsComeFromArrangement {
                 // macOS 27: the sections are what the user arranged, and the bar itself decides how many icons fit.
                 Label {
-                    Text("This version of macOS decides how many icons the menu bar shows, so Frost keeps the arrangement you set here rather than reporting which icons are hidden.")
+                    Text("This version of macOS decides how many icons the menu bar shows, so Menubar Manager keeps the arrangement you set here rather than reporting which icons are hidden.")
                 } icon: {
                     Image(systemName: "info.circle")
                 }
@@ -192,8 +192,8 @@ extension MenuBarSection {
     var editorExplanation: String {
         switch self {
         case .visible: String(localized: "Always shown in the menu bar")
-        case .hidden: String(localized: "Shown when you click the Frost icon")
-        case .alwaysHidden: String(localized: "Shown when you ⌥-click the Frost icon")
+        case .hidden: String(localized: "Shown when you click the Menubar Manager icon")
+        case .alwaysHidden: String(localized: "Shown when you ⌥-click the Menubar Manager icon")
         }
     }
 }
@@ -739,7 +739,7 @@ private struct NoIconsPlaceholder: View {
         if usesSystemProtectionOverride {
             EditorPlaceholder(symbol: "lock.shield",
                               title: "No Menu Bar Icons Accessible",
-                              message: "macOS didn’t let Frost read any menu bar icons.\nIn System Settings → Privacy & Security → System & App Protection Override, make sure Frost is enabled and either select the menu bar apps you want Frost to manage (Choose Apps) or allow all apps (Bypass System Protections).") {
+                              message: "macOS didn’t let Menubar Manager read any menu bar icons.\nIn System Settings → Privacy & Security → System & App Protection Override, make sure Menubar Manager is enabled and either select the menu bar apps you want Menubar Manager to manage (Choose Apps) or allow all apps (Bypass System Protections).") {
                 VStack(spacing: 12) {
                     Button("Open System Settings", action: openSettings)
                         .buttonStyle(.borderedProminent)
@@ -750,7 +750,7 @@ private struct NoIconsPlaceholder: View {
         } else if sectionsComeFromArrangement {
             EditorPlaceholder(symbol: "menubar.dock.rectangle.badge.record",
                               title: "No Menu Bar Icons Found",
-                              message: "macOS didn’t let Frost read any menu bar icons. Make sure Frost is enabled under System Settings → Privacy & Security → Accessibility.\nFrost will retry automatically.") {
+                              message: "macOS didn’t let Menubar Manager read any menu bar icons. Make sure Menubar Manager is enabled under System Settings → Privacy & Security → Accessibility.\nMenubar Manager will retry automatically.") {
                 VStack(spacing: 12) {
                     Button("Open System Settings", action: openSettings)
                         .buttonStyle(.borderedProminent)
@@ -761,7 +761,7 @@ private struct NoIconsPlaceholder: View {
         } else {
             EditorPlaceholder(symbol: "menubar.dock.rectangle.badge.record",
                               title: "No Menu Bar Icons Found",
-                              message: "The system didn’t return any menu bar icons.\nFrost will retry automatically. If this keeps happening, try relaunching Frost.") {
+                              message: "The system didn’t return any menu bar icons.\nMenubar Manager will retry automatically. If this keeps happening, try relaunching Menubar Manager.") {
                 RetryHint(isRetrying: isRetrying)
             }
         }
@@ -780,8 +780,8 @@ private struct PermissionPlaceholder: View {
         EditorPlaceholder(symbol: "lock.shield",
                           title: usesSystemProtectionOverride ? "Menu Bar Access Required" : "Accessibility Required",
                           message: usesSystemProtectionOverride
-                              ? "Frost needs Accessibility access to read and move icons. On macOS 27.3+, enable Frost under System Settings → Privacy & Security → System & App Protection Override (not Accessibility). Use Choose Apps for specific menu bar apps, or Bypass System Protections for all icons. macOS’s warning describes the full Accessibility API; Frost only manages menu bar icons."
-                              : "Frost needs the Accessibility permission to read and move icons. Screen Recording is optional: it shows real images of the icons.") {
+                              ? "Menubar Manager needs Accessibility access to read and move icons. On macOS 27.3+, enable Menubar Manager under System Settings → Privacy & Security → System & App Protection Override (not Accessibility). Use Choose Apps for specific menu bar apps, or Bypass System Protections for all icons. macOS’s warning describes the full Accessibility API; Menubar Manager only manages menu bar icons."
+                              : "Menubar Manager needs the Accessibility permission to read and move icons. Screen Recording is optional: it shows real images of the icons.") {
             VStack(spacing: 14) {
                 HStack(spacing: 18) {
                     status(usesSystemProtectionOverride ? "Protection Override" : "Accessibility",
@@ -828,7 +828,7 @@ private struct ScreenRecordingNotice: View {
         HStack(spacing: 8) {
             if needsRelaunch {
                 Label {
-                    Text("Turn on Frost in System Settings, then relaunch.")
+                    Text("Turn on Menubar Manager in System Settings, then relaunch.")
                 } icon: {
                     Image(systemName: "arrow.clockwise")
                 }

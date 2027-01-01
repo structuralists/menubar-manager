@@ -67,7 +67,7 @@ public final class ItemMemoryStore {
         }
         let pending = defaults.data(forKey: Self.pendingReturnsKey).flatMap { try? PendingReturn.decode($0) } ?? [:]
         if !pending.isEmpty {
-            FrostLog.newItems.notice("\(pending.count) item(s) Frost moved out temporarily before quitting go back")
+            FrostLog.newItems.notice("\(pending.count) item(s) Menubar Manager moved out temporarily before quitting go back")
         }
         keeper = SectionKeeper(memory: memory, pendingReturns: pending)
         titles = defaults.data(forKey: Self.titlesKey).flatMap { try? IdentityMigration.decodeTitles($0) } ?? [:]

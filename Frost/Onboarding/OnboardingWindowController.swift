@@ -45,7 +45,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: OnboardingView.width, height: 560),
                           styleMask: [.titled, .closable, .fullSizeContentView],
                           backing: .buffered, defer: false)
-        window.title = String(localized: "Welcome to Frost", comment: "Onboarding window title")
+        window.title = String(localized: "Welcome to Menubar Manager", comment: "Onboarding window title")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.titlebarSeparatorStyle = .none

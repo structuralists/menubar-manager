@@ -23,12 +23,12 @@ import Testing
         let display = CGRect(x: 0, y: 0, width: 1512, height: 982)
         let hidden = MenuBarItem(windowID: 1,
                                  frame: CGRect(x: -1016, y: 0, width: PushOutSeparator.minimumLength + 16, height: 39),
-                                 isOnScreen: false, windowTitle: "FrostHiddenSeparator",
-                                 bundleID: "dev.frost.Frost", pid: 1, axDescription: nil)
+                                 isOnScreen: false, windowTitle: "MenubarManagerHiddenSeparator",
+                                 bundleID: "dev.lubelski.menubar-manager", pid: 1, axDescription: nil)
         let compactAlwaysHidden = MenuBarItem(windowID: 2,
                                               frame: CGRect(x: -1032, y: 0, width: 16, height: 39),
-                                              isOnScreen: false, windowTitle: "FrostAlwaysHiddenSeparator",
-                                              bundleID: "dev.frost.Frost", pid: 1, axDescription: nil)
+                                              isOnScreen: false, windowTitle: "MenubarManagerAlwaysHiddenSeparator",
+                                              bundleID: "dev.lubelski.menubar-manager", pid: 1, axDescription: nil)
         #expect(SectionKeeper.separatorIsReliable(hidden, displayBounds: display))
         #expect(SectionKeeper.separatorIsReliable(compactAlwaysHidden, displayBounds: display))
     }

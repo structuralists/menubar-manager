@@ -35,7 +35,7 @@ import Testing
         #expect(PlatformSupport.backend(osVersion: version(16)) == .noticeOnly)
     }
 
-    /// The Debug-only test hook (`FROST_TEST_UNSUPPORTED_OS=1`) makes a supported version behave like 28.
+    /// The Debug-only test hook (`MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1`) makes a supported version behave like 28.
     @Test func simulatingAnUnsupportedVersion() {
         #expect(PlatformSupport.backend(osVersion: version(26, 6, 2), simulateUnsupported: true) == .noticeOnly)
         #expect(PlatformSupport.backend(osVersion: version(27), simulateUnsupported: true) == .noticeOnly)

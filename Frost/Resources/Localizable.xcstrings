@@ -163,12 +163,12 @@
         }
       }
     },
-    "About Frost" : {
+    "About Menubar Manager" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关于 Frost"
+            "value" : "关于 Menubar Manager"
           }
         }
       }
@@ -193,12 +193,12 @@
         }
       }
     },
-    "Allow Frost to launch at login in System Settings." : {
+    "Allow Menubar Manager to launch at login in System Settings." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要在系统设置中允许 Frost 登录时启动。"
+            "value" : "需要在系统设置中允许 Menubar Manager 登录时启动。"
           }
         }
       }
@@ -245,16 +245,6 @@
         }
       }
     },
-    "Automatically check for updates" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自动检查更新"
-          }
-        }
-      }
-    },
     "Automatically rehide" : {
       "localizations" : {
         "zh-Hans" : {
@@ -276,12 +266,12 @@
         }
       }
     },
-    "Can’t Find Frost’s Separator" : {
+    "Can’t Find Menubar Manager’s Separator" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "找不到 Frost 的分隔符"
+            "value" : "找不到 Menubar Manager 的分隔符"
           }
         }
       }
@@ -296,18 +286,18 @@
         }
       }
     },
-    "Check System Settings → Privacy & Security → System & App Protection Override and allow Frost for your menu bar apps." : {
+    "Check System Settings → Privacy & Security → System & App Protection Override and allow Menubar Manager for your menu bar apps." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请检查「系统设置」→「隐私与安全性」→「系统与 App 保护覆盖」，并允许 Frost 访问你的菜单栏 App。"
+            "value" : "请检查「系统设置」→「隐私与安全性」→「系统与 App 保护覆盖」，并允许 Menubar Manager 访问你的菜单栏 App。"
           }
         }
       }
     },
     "Check for Updates…" : {
-      "comment" : "Frost icon context menu item",
+      "comment" : "Menubar Manager icon context menu item",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -317,12 +307,12 @@
         }
       }
     },
-    "Checks GitHub Releases once a day and asks before installing." : {
+    "Checks GitHub Releases once a day, and installs a new version when you aren’t using the app." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "每天从 GitHub Releases 检查一次，安装前会先询问你。"
+            "value" : "每天检查一次 GitHub Releases，并在你未使用本 App 时安装新版本。"
           }
         }
       }
@@ -458,12 +448,12 @@
         }
       }
     },
-    "Enable Frost under Privacy & Security → System & App Protection Override." : {
+    "Enable Menubar Manager under Privacy & Security → System & App Protection Override." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在「隐私与安全性」→「系统与 App 保护覆盖」中启用 Frost。"
+            "value" : "请在「隐私与安全性」→「系统与 App 保护覆盖」中启用 Menubar Manager。"
           }
         }
       }
@@ -484,104 +474,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "授予辅助功能权限前，现有图标暂留「始终隐藏」，授权后自动移到「隐藏」。"
-          }
-        }
-      }
-    },
-    "Frost" : {
-      "shouldTranslate" : false
-    },
-    "Frost Bar" : {
-      "comment" : "Display mode\nAccessibility label of the Frost Bar panel",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost Bar"
-          }
-        }
-      }
-    },
-    "Frost Separator" : {
-      "comment" : "Accessibility label of Frost's section separator status items",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost 分隔符"
-          }
-        }
-      }
-    },
-    "Frost can’t hide icons on macOS %lld. An update is on the way." : {
-      "comment" : "Notice shown on a macOS version Frost can't manage the menu bar on; the number is the macOS major version",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost 目前无法在 macOS %lld 上隐藏图标。更新即将推出。"
-          }
-        }
-      }
-    },
-    "Frost needs Accessibility access to read and move icons. On macOS 27.3+, enable Frost under System Settings → Privacy & Security → System & App Protection Override (not Accessibility). Use Choose Apps for specific menu bar apps, or Bypass System Protections for all icons. macOS’s warning describes the full Accessibility API; Frost only manages menu bar icons." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost 需要辅助功能权限来读取和移动图标。在 macOS 27.3 及更高版本中，请在「系统设置」→「隐私与安全性」→「系统与 App 保护覆盖」（而非「辅助功能」）中启用 Frost。你可以选择「选择 App」仅允许特定菜单栏 App，或选择「绕过系统保护」以管理全部图标。macOS 的警告描述的是辅助功能 API 的完整技术范围，Frost 仅用于管理菜单栏图标。"
-          }
-        }
-      }
-    },
-    "Frost needs Accessibility to read and move your menu bar icons." : {
-      "comment" : "Onboarding subtitle on macOS 27, where Screen Recording is not offered because Frost does not capture there",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost 需要「辅助功能」权限来读取和移动你的菜单栏图标。"
-          }
-        }
-      }
-    },
-    "Frost needs Accessibility; Screen Recording is optional." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost 需要辅助功能权限；屏幕录制权限是可选的。"
-          }
-        }
-      }
-    },
-    "Frost needs the Accessibility permission to read and move icons. Screen Recording is optional: it shows real images of the icons." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost 需要辅助功能权限来读取和移动图标。屏幕录制权限是可选的：用于显示图标的真实图像。"
-          }
-        }
-      }
-    },
-    "Frost, update available" : {
-      "comment" : "Accessibility label of the Frost menu bar icon while an update is waiting to be installed",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost，有可用更新"
-          }
-        }
-      }
-    },
-    "Frost’s separator isn’t in the menu bar.\nFrost will retry automatically. If this keeps happening, try relaunching Frost." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frost 的分隔符不在菜单栏中。\nFrost 会自动重试；若一直如此，请尝试重新启动 Frost。"
           }
         }
       }
@@ -667,12 +559,12 @@
         }
       }
     },
-    "Hide Frost" : {
+    "Hide Menubar Manager" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隐藏 Frost"
+            "value" : "隐藏 Menubar Manager"
           }
         }
       }
@@ -723,6 +615,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隐藏与显示图标不需要任何权限"
+          }
+        }
+      }
+    },
+    "Icon Bar" : {
+      "comment" : "Display mode\nAccessibility label of the Icon Bar panel",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图标栏"
           }
         }
       }
@@ -810,12 +713,99 @@
       }
     },
     "Menu bar icons" : {
-      "comment" : "Frost Bar footer on macOS 27: the panel lists the menu bar icons without saying how many of them are hidden",
+      "comment" : "Icon Bar footer on macOS 27: the panel lists the menu bar icons without saying how many of them are hidden",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "菜单栏图标"
+          }
+        }
+      }
+    },
+    "Menubar Manager" : {
+      "shouldTranslate" : false
+    },
+    "Menubar Manager Separator" : {
+      "comment" : "Accessibility label of Menubar Manager's section separator status items",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager 分隔符"
+          }
+        }
+      }
+    },
+    "Menubar Manager can’t hide icons on macOS %lld. An update is on the way." : {
+      "comment" : "Notice shown on a macOS version Menubar Manager can't manage the menu bar on; the number is the macOS major version",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager 目前无法在 macOS %lld 上隐藏图标。更新即将推出。"
+          }
+        }
+      }
+    },
+    "Menubar Manager needs Accessibility access to read and move icons. On macOS 27.3+, enable Menubar Manager under System Settings → Privacy & Security → System & App Protection Override (not Accessibility). Use Choose Apps for specific menu bar apps, or Bypass System Protections for all icons. macOS’s warning describes the full Accessibility API; Menubar Manager only manages menu bar icons." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager 需要辅助功能权限来读取和移动图标。在 macOS 27.3 及更高版本中，请在「系统设置」→「隐私与安全性」→「系统与 App 保护覆盖」（而非「辅助功能」）中启用 Menubar Manager。你可以选择「选择 App」仅允许特定菜单栏 App，或选择「绕过系统保护」以管理全部图标。macOS 的警告描述的是辅助功能 API 的完整技术范围，Menubar Manager 仅用于管理菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Menubar Manager needs Accessibility to read and move your menu bar icons." : {
+      "comment" : "Onboarding subtitle on macOS 27, where Screen Recording is not offered because Menubar Manager does not capture there",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager 需要「辅助功能」权限来读取和移动你的菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Menubar Manager needs Accessibility; Screen Recording is optional." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager 需要辅助功能权限；屏幕录制权限是可选的。"
+          }
+        }
+      }
+    },
+    "Menubar Manager needs the Accessibility permission to read and move icons. Screen Recording is optional: it shows real images of the icons." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager 需要辅助功能权限来读取和移动图标。屏幕录制权限是可选的：用于显示图标的真实图像。"
+          }
+        }
+      }
+    },
+    "Menubar Manager, update available" : {
+      "comment" : "Accessibility label of the Menubar Manager menu bar icon while an update is waiting to be installed",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager，有可用更新"
+          }
+        }
+      }
+    },
+    "Menubar Manager’s separator isn’t in the menu bar.\nMenubar Manager will retry automatically. If this keeps happening, try relaunching Menubar Manager." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menubar Manager 的分隔符不在菜单栏中。\nMenubar Manager 会自动重试；若一直如此，请尝试重新启动 Menubar Manager。"
           }
         }
       }
@@ -971,7 +961,7 @@
         }
       }
     },
-    "Optional. Shows real icon images instead of app icons. macOS shows a purple dot in the menu bar while Frost captures them." : {
+    "Optional. Shows real icon images instead of app icons. macOS shows a purple dot in the menu bar while Menubar Manager captures them." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1011,13 +1001,13 @@
         }
       }
     },
-    "Quit Frost" : {
-      "comment" : "Frost icon context menu item",
+    "Quit Menubar Manager" : {
+      "comment" : "Menubar Manager icon context menu item",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出 Frost"
+            "value" : "退出 Menubar Manager"
           }
         }
       }
@@ -1082,28 +1072,28 @@
         }
       }
     },
-    "Relaunch Frost after granting access" : {
+    "Relaunch Menubar Manager after granting access" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "授权后需要重新启动 Frost"
+            "value" : "授权后需要重新启动 Menubar Manager"
           }
         }
       }
     },
-    "Relaunches Frost" : {
+    "Relaunches Menubar Manager" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重新启动 Frost"
+            "value" : "重新启动 Menubar Manager"
           }
         }
       }
     },
     "Required" : {
-      "comment" : "Onboarding: tag next to a permission that Frost needs",
+      "comment" : "Onboarding: tag next to a permission that Menubar Manager needs",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1113,12 +1103,12 @@
         }
       }
     },
-    "Required to move icons and to click them in the Frost Bar." : {
+    "Required to move icons and to click them in the Icon Bar." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "必需。用于移动图标，以及在 Frost Bar 中点击图标。"
+            "value" : "必需。用于移动图标，以及在 图标栏 中点击图标。"
           }
         }
       }
@@ -1174,7 +1164,7 @@
       }
     },
     "Settings…" : {
-      "comment" : "Frost icon context menu item",
+      "comment" : "Menubar Manager icon context menu item",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1224,27 +1214,27 @@
         }
       }
     },
-    "Shown when you click the Frost icon" : {
+    "Shown when you click the Menubar Manager icon" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点击 Frost 图标时显示"
+            "value" : "点击 Menubar Manager 图标时显示"
           }
         }
       }
     },
-    "Shown when you ⌥-click the Frost icon" : {
+    "Shown when you ⌥-click the Menubar Manager icon" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按住 ⌥ 点击 Frost 图标时显示"
+            "value" : "按住 ⌥ 点击 Menubar Manager 图标时显示"
           }
         }
       }
     },
-    "Shows real images of icons. Without it, they appear as app icons. macOS shows a purple dot in the menu bar while Frost captures them." : {
+    "Shows real images of icons. Without it, they appear as app icons. macOS shows a purple dot in the menu bar while Menubar Manager captures them." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1264,32 +1254,32 @@
         }
       }
     },
-    "The Frost Bar needs access under Privacy & Security → System & App Protection Override. Until it’s granted, hidden icons expand in the menu bar." : {
+    "The Icon Bar needs access under Privacy & Security → System & App Protection Override. Until it’s granted, hidden icons expand in the menu bar." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frost 栏需要在「隐私与安全性」→「系统与 App 保护覆盖」中授权。在授权前，隐藏图标会在菜单栏中展开。"
+            "value" : "图标栏需要在「隐私与安全性」→「系统与 App 保护覆盖」中授权。在授权前，隐藏图标会在菜单栏中展开。"
           }
         }
       }
     },
-    "The Frost Bar needs the Accessibility permission." : {
+    "The Icon Bar needs the Accessibility permission." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frost Bar 需要辅助功能权限。"
+            "value" : "图标栏 需要辅助功能权限。"
           }
         }
       }
     },
-    "The Frost Bar needs the Accessibility permission. Until it’s granted, hidden icons expand in the menu bar." : {
+    "The Icon Bar needs the Accessibility permission. Until it’s granted, hidden icons expand in the menu bar." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Frost Bar 需要辅助功能权限；授权之前，隐藏的图标会在菜单栏内展开。"
+            "value" : "图标栏 需要辅助功能权限；授权之前，隐藏的图标会在菜单栏内展开。"
           }
         }
       }
@@ -1304,29 +1294,29 @@
         }
       }
     },
-    "The system didn’t return any menu bar icons.\nFrost will retry automatically. If this keeps happening, try relaunching Frost." : {
+    "The system didn’t return any menu bar icons.\nMenubar Manager will retry automatically. If this keeps happening, try relaunching Menubar Manager." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "系统没有返回任何菜单栏图标。\nFrost 会自动重试；若一直如此，请尝试重新启动 Frost。"
+            "value" : "系统没有返回任何菜单栏图标。\nMenubar Manager 会自动重试；若一直如此，请尝试重新启动 Menubar Manager。"
           }
         }
       }
     },
-    "This version of macOS decides how many icons the menu bar shows, so Frost keeps the arrangement you set here rather than reporting which icons are hidden." : {
+    "This version of macOS decides how many icons the menu bar shows, so Menubar Manager keeps the arrangement you set here rather than reporting which icons are hidden." : {
       "comment" : "Layout editor footer on macOS 27: the sections are the user’s arrangement, and the menu bar itself decides how many icons fit",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 macOS 自行决定菜单栏显示多少个图标，因此 Frost 只保留你在这里设置的排列，不会报告哪些图标被隐藏。"
+            "value" : "此版本的 macOS 自行决定菜单栏显示多少个图标，因此 Menubar Manager 只保留你在这里设置的排列，不会报告哪些图标被隐藏。"
           }
         }
       }
     },
     "This version of macOS isn’t supported yet" : {
-      "comment" : "Notice shown on a macOS version Frost can't manage the menu bar on (snowflake menu, Settings)",
+      "comment" : "Notice shown on a macOS version Menubar Manager can't manage the menu bar on (snowflake menu, Settings)",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -1336,12 +1326,12 @@
         }
       }
     },
-    "Turn on Frost in System Settings, then relaunch." : {
+    "Turn on Menubar Manager in System Settings, then relaunch." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在系统设置中打开 Frost 的开关，然后重新启动。"
+            "value" : "在系统设置中打开 Menubar Manager 的开关，然后重新启动。"
           }
         }
       }
@@ -1357,12 +1347,22 @@
       }
     },
     "Update Available…" : {
-      "comment" : "Frost icon context menu item shown when an update is waiting to be installed",
+      "comment" : "Menubar Manager icon context menu item shown when an update is waiting to be installed",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "有可用更新…"
+          }
+        }
+      }
+    },
+    "Update automatically" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动更新"
           }
         }
       }
@@ -1377,43 +1377,43 @@
         }
       }
     },
-    "Used only to read, move, and click menu bar icons. On macOS 27.3+, enable Frost under Privacy & Security → System & App Protection Override (Choose Apps for specific menu bar apps, or Bypass System Protections for all). macOS’s broad warning describes the general Accessibility API." : {
+    "Used only to read, move, and click menu bar icons. On macOS 27.3+, enable Menubar Manager under Privacy & Security → System & App Protection Override (Choose Apps for specific menu bar apps, or Bypass System Protections for all). macOS’s broad warning describes the general Accessibility API." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅用于读取、移动和点击菜单栏图标。在 macOS 27.3 及更高版本中，请在「隐私与安全性」→「系统与 App 保护覆盖」中启用 Frost（可选择「选择 App」仅限特定菜单栏 App，或「绕过系统保护」覆盖全部）。macOS 的宽泛警告描述的是通用辅助功能 API。"
+            "value" : "仅用于读取、移动和点击菜单栏图标。在 macOS 27.3 及更高版本中，请在「隐私与安全性」→「系统与 App 保护覆盖」中启用 Menubar Manager（可选择「选择 App」仅限特定菜单栏 App，或「绕过系统保护」覆盖全部）。macOS 的宽泛警告描述的是通用辅助功能 API。"
           }
         }
       }
     },
-    "Used to move icons between sections and to click icons in the Frost Bar." : {
+    "Used to move icons between sections and to click icons in the Icon Bar." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用于在分区之间移动图标，以及在 Frost Bar 中点击图标。"
+            "value" : "用于在分区之间移动图标，以及在 图标栏 中点击图标。"
           }
         }
       }
     },
-    "Uses the Frost Bar on displays with a notch, the menu bar elsewhere." : {
+    "Uses the Icon Bar on displays with a notch, the menu bar elsewhere." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "刘海屏使用 Frost Bar，其他屏幕在菜单栏内展开。"
+            "value" : "刘海屏使用 图标栏，其他屏幕在菜单栏内展开。"
           }
         }
       }
     },
-    "Version %@" : {
-      "comment" : "About tab: version",
+    "Version %@ (%@)" : {
+      "comment" : "About tab: version and build number",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "版本 %@"
+            "value" : "版本 %1$@（%2$@）"
           }
         }
       }
@@ -1429,13 +1429,13 @@
         }
       }
     },
-    "Welcome to Frost" : {
+    "Welcome to Menubar Manager" : {
       "comment" : "Onboarding window title",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "欢迎使用 Frost"
+            "value" : "欢迎使用 Menubar Manager"
           }
         }
       }
@@ -1492,22 +1492,22 @@
         }
       }
     },
-    "macOS didn’t let Frost read any menu bar icons.\nIn System Settings → Privacy & Security → System & App Protection Override, make sure Frost is enabled and either select the menu bar apps you want Frost to manage (Choose Apps) or allow all apps (Bypass System Protections)." : {
+    "macOS didn’t let Menubar Manager read any menu bar icons.\nIn System Settings → Privacy & Security → System & App Protection Override, make sure Menubar Manager is enabled and either select the menu bar apps you want Menubar Manager to manage (Choose Apps) or allow all apps (Bypass System Protections)." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 未允许 Frost 读取任何菜单栏图标。\n请前往「系统设置」→「隐私与安全性」→「系统与 App 保护覆盖」，确保已启用 Frost，然后选择要让 Frost 管理的菜单栏 App（「选择 App」），或允许全部 App（「绕过系统保护」）。"
+            "value" : "macOS 未允许 Menubar Manager 读取任何菜单栏图标。\n请前往「系统设置」→「隐私与安全性」→「系统与 App 保护覆盖」，确保已启用 Menubar Manager，然后选择要让 Menubar Manager 管理的菜单栏 App（「选择 App」），或允许全部 App（「绕过系统保护」）。"
           }
         }
       }
     },
-    "macOS didn’t let Frost read any menu bar icons. Make sure Frost is enabled under System Settings → Privacy & Security → Accessibility.\nFrost will retry automatically." : {
+    "macOS didn’t let Menubar Manager read any menu bar icons. Make sure Menubar Manager is enabled under System Settings → Privacy & Security → Accessibility.\nMenubar Manager will retry automatically." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS 未允许 Frost 读取任何菜单栏图标。请确保已在「系统设置」→「隐私与安全性」→「辅助功能」中启用 Frost。\nFrost 将自动重试。"
+            "value" : "macOS 未允许 Menubar Manager 读取任何菜单栏图标。请确保已在「系统设置」→「隐私与安全性」→「辅助功能」中启用 Menubar Manager。\nMenubar Manager 将自动重试。"
           }
         }
       }

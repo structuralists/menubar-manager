@@ -28,10 +28,10 @@ import Testing
 
     /// Frost's own items live in the same namespace without colliding with anything.
     @Test func ownItemsGetTheirOwnStableIDs() {
-        let icon = AXMenuBarInventory.ownWindowID(autosaveName: "FrostIcon")
-        #expect(icon == AXMenuBarInventory.ownWindowID(autosaveName: "FrostIcon"))
-        #expect(icon != AXMenuBarInventory.ownWindowID(autosaveName: "Frost27.HiddenDivider"))
-        #expect(icon != AXMenuBarInventory.windowID(bundleID: "dev.frost.Frost", identityKey: "desc:Frost", pid: 1))
+        let icon = AXMenuBarInventory.ownWindowID(autosaveName: "MenubarManagerIcon")
+        #expect(icon == AXMenuBarInventory.ownWindowID(autosaveName: "MenubarManagerIcon"))
+        #expect(icon != AXMenuBarInventory.ownWindowID(autosaveName: "MenubarManager.HiddenDivider"))
+        #expect(icon != AXMenuBarInventory.windowID(bundleID: "dev.lubelski.menubar-manager", identityKey: "desc:Menubar Manager", pid: 1))
     }
 
     /// One item per window, in bar order, with ownership carried over — including Frost's own items, which the AX
@@ -39,7 +39,7 @@ import Testing
     @Test func scanBuildsTheListInBarOrder() {
         let scan = AXMenuBarInventory.scan(
             axItems: [axItem("desc:B", x: 200), axItem("desc:A", x: 100)],
-            own: [.init(autosaveName: "FrostIcon", frame: CGRect(x: 900, y: 0, width: 24, height: 30))],
+            own: [.init(autosaveName: "MenubarManagerIcon", frame: CGRect(x: 900, y: 0, width: 24, height: 30))],
             displayBounds: display)
         #expect(scan.windows.map(\.frame.minX) == [100, 200, 900])
         #expect(scan.windows.count == scan.ownership.count)
@@ -74,14 +74,14 @@ import Testing
     @Test func ownItemsWithoutExternalItemsReportNoWindows() {
         let ownOnly = AXMenuBarInventory.scan(
             axItems: [],
-            own: [.init(autosaveName: "FrostIcon", frame: CGRect(x: 900, y: 0, width: 24, height: 30))],
+            own: [.init(autosaveName: "MenubarManagerIcon", frame: CGRect(x: 900, y: 0, width: 24, height: 30))],
             displayBounds: display)
         #expect(!ownOnly.hasExternalItems)
         #expect(ownOnly.scanStatus == .noWindows)
 
         let withExternal = AXMenuBarInventory.scan(
             axItems: [axItem("desc:Clock", x: 1600, bundle: "com.apple.controlcenter")],
-            own: [.init(autosaveName: "FrostIcon", frame: CGRect(x: 900, y: 0, width: 24, height: 30))],
+            own: [.init(autosaveName: "MenubarManagerIcon", frame: CGRect(x: 900, y: 0, width: 24, height: 30))],
             displayBounds: display)
         #expect(withExternal.hasExternalItems)
         #expect(withExternal.scanStatus == .ok)

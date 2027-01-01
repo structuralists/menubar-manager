@@ -57,7 +57,7 @@ extension PermissionRequest {
     /// Always-present system processes whose windows are never the permission prompt, so the fallback in
     /// `promptVisible(baseline:current:)` doesn't mistake one of their new windows for it.
     public static let ignoredOwnerNames: Set<String> = [
-        "System Settings", "Frost", "Dock", "WindowServer", "Control Center",
+        "System Settings", "Menubar Manager", "Dock", "WindowServer", "Control Center",
         "Notification Center", "Spotlight", "SystemUIServer", "loginwindow",
     ]
 

@@ -16,7 +16,7 @@ import Testing
 
     private func own(_ id: CGWindowID, x: CGFloat) -> MenuBarItem {
         MenuBarItem(windowID: id, frame: CGRect(x: x, y: 0, width: 8, height: 24), isOnScreen: true,
-                    windowTitle: "", bundleID: "dev.frost.Frost", pid: 1, axDescription: nil, identityKey: "own:\(id)")
+                    windowTitle: "", bundleID: "dev.lubelski.menubar-manager", pid: 1, axDescription: nil, identityKey: "own:\(id)")
     }
 
     /// `AH AH.Pair [hidden band] H H.Pair [visible band] snowflake`, with the dividers at the given x positions.

@@ -1,10 +1,10 @@
 import os
 
-/// Frost's unified logging (`os.Logger`, subsystem `dev.frost.Frost`).
+/// Frost's unified logging (`os.Logger`, subsystem `dev.lubelski.menubar-manager`).
 ///
 /// Not `NSLog`: when Frost is launched by launchd (login item, Finder, `open`), stderr is `/dev/null`, and `NSLog`
 /// output can't be found in the unified log on real hardware. To view:
-/// `/usr/bin/log show --last 10m --info --predicate 'subsystem == "dev.frost.Frost"'` (or `log stream`; in zsh a bare
+/// `/usr/bin/log show --last 10m --info --predicate 'subsystem == "dev.lubelski.menubar-manager"'` (or `log stream`; in zsh a bare
 /// `log` is a builtin).
 ///
 /// Privacy: diagnostic values such as window IDs, timings, displays, bundle IDs and errors use `.public`; values that
@@ -12,7 +12,7 @@ import os
 /// `.private`. Levels: ordinary events `.notice` (persisted by default), failures `.error`, per-cycle details that
 /// are only emitted when a trace switch is on `.info`.
 public enum FrostLog {
-    public static let subsystem = "dev.frost.Frost"
+    public static let subsystem = "dev.lubelski.menubar-manager"
 
     /// Launch, quit.
     public static let app = Logger(subsystem: subsystem, category: "app")

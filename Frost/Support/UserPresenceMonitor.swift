@@ -8,7 +8,7 @@ import Observation
 @Observable
 @MainActor
 final class UserPresenceMonitor {
-    static let didChangeNotification = Notification.Name("dev.frost.Frost.userPresenceDidChange")
+    static let didChangeNotification = Notification.Name("dev.lubelski.menubar-manager.userPresenceDidChange")
 
     private(set) var presence = UserPresence()
     var isAway: Bool { presence.isAway }
@@ -51,7 +51,7 @@ final class UserPresenceMonitor {
         let stale = presence.reasons.map(\.rawValue).sorted().joined(separator: ", ")
         guard presence.confirmPresent() else { return }
         FrostLog.app.notice("""
-            user back (the Frost icon was clicked); clearing away reasons whose end was never reported: \
+            user back (the Menubar Manager icon was clicked); clearing away reasons whose end was never reported: \
             \(stale, privacy: .public)
             """)
         NotificationCenter.default.post(name: Self.didChangeNotification, object: self)

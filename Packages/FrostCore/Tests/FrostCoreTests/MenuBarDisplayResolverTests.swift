@@ -36,20 +36,20 @@ import CoreGraphics
     /// Real window titles are autosave names, replicas are bundle IDs (empty for Control Center's own items).
     /// Replica = real x + 1920.
     static let collapsedRight: Row = [
-        (-9080, 49, 82, "FIPercent"), (-9031, 5016, 70, "FrostAlwaysHiddenSeparator"),
-        (-7160, 49, 83, "dev.frost.FakeItems"), (-7111, 5016, 71, "dev.frost.Frost"),
+        (-9080, 49, 82, "FIPercent"), (-9031, 5016, 70, "MenubarManagerAlwaysHiddenSeparator"),
+        (-7160, 49, 83, "dev.lubelski.menubar-manager.FakeItems"), (-7111, 5016, 71, "dev.lubelski.menubar-manager"),
         (-4015, 32, 32, "Item-0"), (-3983, 37, 92, "FBTwo"), (-3946, 32, 90, "FBLeaf"), (-3914, 64, 86, "FIBeta"),
         (-3850, 32, 80, "FINoop"), (-3818, 36, 78, "FIPopover"), (-3782, 110, 74, "FIWide"),
-        (-3672, 29, 72, "FIMenuA"), (-3643, 36, 88, "FIClock"), (-3607, 5016, 68, "FrostHiddenSeparator"),
-        (-2095, 32, 45, "com.apple.Spotlight"), (-2063, 37, 93, "dev.frost.FakeItemsB"),
-        (-2026, 32, 91, "dev.frost.FakeItemsB"), (-1994, 64, 87, "dev.frost.FakeItems"),
-        (-1930, 32, 81, "dev.frost.FakeItems"), (-1898, 36, 79, "dev.frost.FakeItems"),
-        (-1862, 110, 75, "dev.frost.FakeItems"), (-1752, 29, 73, "dev.frost.FakeItems"),
-        (-1723, 36, 89, "dev.frost.FakeItems"), (-1687, 5016, 69, "dev.frost.Frost"),
-        (1409, 38, 66, "FrostIcon"), (1447, 29, 84, "FIBolt"), (1476, 33, 76, "FIStar"),
+        (-3672, 29, 72, "FIMenuA"), (-3643, 36, 88, "FIClock"), (-3607, 5016, 68, "MenubarManagerHiddenSeparator"),
+        (-2095, 32, 45, "com.apple.Spotlight"), (-2063, 37, 93, "dev.lubelski.menubar-manager.FakeItemsB"),
+        (-2026, 32, 91, "dev.lubelski.menubar-manager.FakeItemsB"), (-1994, 64, 87, "dev.lubelski.menubar-manager.FakeItems"),
+        (-1930, 32, 81, "dev.lubelski.menubar-manager.FakeItems"), (-1898, 36, 79, "dev.lubelski.menubar-manager.FakeItems"),
+        (-1862, 110, 75, "dev.lubelski.menubar-manager.FakeItems"), (-1752, 29, 73, "dev.lubelski.menubar-manager.FakeItems"),
+        (-1723, 36, 89, "dev.lubelski.menubar-manager.FakeItems"), (-1687, 5016, 69, "dev.lubelski.menubar-manager"),
+        (1409, 38, 66, "MenubarManagerIcon"), (1447, 29, 84, "FIBolt"), (1476, 33, 76, "FIStar"),
         (1509, 42, 30, "BentoBox-0"), (1551, 177, 29, "Clock"),
-        (3329, 38, 67, "dev.frost.Frost"), (3367, 29, 85, "dev.frost.FakeItems"),
-        (3396, 33, 77, "dev.frost.FakeItems"), (3429, 42, 44, ""), (3471, 177, 42, ""),
+        (3329, 38, 67, "dev.lubelski.menubar-manager"), (3367, 29, 85, "dev.lubelski.menubar-manager.FakeItems"),
+        (3396, 33, 77, "dev.lubelski.menubar-manager.FakeItems"), (3429, 42, 44, ""), (3471, 177, 42, ""),
     ]
     static let collapsedRightReal: [CGWindowID] = [82, 70, 32, 92, 90, 86, 80, 78, 74, 72, 88, 68, 66, 84, 76, 30, 29]
 
@@ -109,19 +109,19 @@ import CoreGraphics
     // MARK: - Measured in the VM: expanded (H's real window is 1 pt, its replica 16 pt)
 
     static let expandedRight: Row = [
-        (-4085, 49, 328, "FIPercent"), (-4036, 5016, 70, "FrostAlwaysHiddenSeparator"),
-        (-2180, 49, 329, "dev.frost.FakeItems"), (-2131, 5016, 286, "dev.frost.Frost"),
+        (-4085, 49, 328, "FIPercent"), (-4036, 5016, 70, "MenubarManagerAlwaysHiddenSeparator"),
+        (-2180, 49, 329, "dev.lubelski.menubar-manager.FakeItems"), (-2131, 5016, 286, "dev.lubelski.menubar-manager"),
         (980, 32, 32, "Item-0"), (1012, 37, 92, "FBTwo"), (1049, 32, 90, "FBLeaf"), (1081, 64, 332, "FIBeta"),
         (1145, 32, 326, "FINoop"), (1177, 36, 324, "FIPopover"), (1213, 110, 320, "FIWide"),
-        (1323, 29, 318, "FIMenuA"), (1352, 56, 334, "FIClock"), (1408, 1, 68, "FrostHiddenSeparator"),
-        (1409, 38, 66, "FrostIcon"), (1447, 29, 330, "FIBolt"), (1476, 33, 322, "FIStar"),
+        (1323, 29, 318, "FIMenuA"), (1352, 56, 334, "FIClock"), (1408, 1, 68, "MenubarManagerHiddenSeparator"),
+        (1409, 38, 66, "MenubarManagerIcon"), (1447, 29, 330, "FIBolt"), (1476, 33, 322, "FIStar"),
         (1509, 42, 30, "BentoBox-0"), (1551, 177, 29, "Clock"),
-        (2885, 32, 278, "com.apple.Spotlight"), (2917, 37, 297, "dev.frost.FakeItemsB"),
-        (2954, 32, 296, "dev.frost.FakeItemsB"), (2986, 64, 333, "dev.frost.FakeItems"),
-        (3050, 32, 327, "dev.frost.FakeItems"), (3082, 36, 325, "dev.frost.FakeItems"),
-        (3118, 110, 321, "dev.frost.FakeItems"), (3228, 29, 319, "dev.frost.FakeItems"),
-        (3257, 56, 335, "dev.frost.FakeItems"), (3313, 16, 285, "dev.frost.Frost"), (3329, 38, 282, "dev.frost.Frost"),
-        (3367, 29, 331, "dev.frost.FakeItems"), (3396, 33, 323, "dev.frost.FakeItems"),
+        (2885, 32, 278, "com.apple.Spotlight"), (2917, 37, 297, "dev.lubelski.menubar-manager.FakeItemsB"),
+        (2954, 32, 296, "dev.lubelski.menubar-manager.FakeItemsB"), (2986, 64, 333, "dev.lubelski.menubar-manager.FakeItems"),
+        (3050, 32, 327, "dev.lubelski.menubar-manager.FakeItems"), (3082, 36, 325, "dev.lubelski.menubar-manager.FakeItems"),
+        (3118, 110, 321, "dev.lubelski.menubar-manager.FakeItems"), (3228, 29, 319, "dev.lubelski.menubar-manager.FakeItems"),
+        (3257, 56, 335, "dev.lubelski.menubar-manager.FakeItems"), (3313, 16, 285, "dev.lubelski.menubar-manager"), (3329, 38, 282, "dev.lubelski.menubar-manager"),
+        (3367, 29, 331, "dev.lubelski.menubar-manager.FakeItems"), (3396, 33, 323, "dev.lubelski.menubar-manager.FakeItems"),
         (3429, 42, 272, ""), (3471, 177, 267, ""),
     ]
 
@@ -144,19 +144,19 @@ import CoreGraphics
     // MARK: - Measured in the VM: secondary display on the left
 
     static let collapsedLeft: Row = [
-        (-10815, 49, 135, "dev.frost.FakeItems"), (-10766, 5016, 129, "dev.frost.Frost"),
-        (-9087, 49, 82, "FIPercent"), (-9038, 5016, 70, "FrostAlwaysHiddenSeparator"),
-        (-5750, 32, 120, "com.apple.Spotlight"), (-5718, 37, 144, "dev.frost.FakeItemsB"),
-        (-5681, 32, 143, "dev.frost.FakeItemsB"), (-5649, 64, 141, "dev.frost.FakeItems"),
-        (-5585, 32, 134, "dev.frost.FakeItems"), (-5553, 36, 133, "dev.frost.FakeItems"),
-        (-5517, 110, 131, "dev.frost.FakeItems"), (-5407, 29, 130, "dev.frost.FakeItems"),
-        (-5378, 43, 142, "dev.frost.FakeItems"), (-5335, 5016, 128, "dev.frost.Frost"),
+        (-10815, 49, 135, "dev.lubelski.menubar-manager.FakeItems"), (-10766, 5016, 129, "dev.lubelski.menubar-manager"),
+        (-9087, 49, 82, "FIPercent"), (-9038, 5016, 70, "MenubarManagerAlwaysHiddenSeparator"),
+        (-5750, 32, 120, "com.apple.Spotlight"), (-5718, 37, 144, "dev.lubelski.menubar-manager.FakeItemsB"),
+        (-5681, 32, 143, "dev.lubelski.menubar-manager.FakeItemsB"), (-5649, 64, 141, "dev.lubelski.menubar-manager.FakeItems"),
+        (-5585, 32, 134, "dev.lubelski.menubar-manager.FakeItems"), (-5553, 36, 133, "dev.lubelski.menubar-manager.FakeItems"),
+        (-5517, 110, 131, "dev.lubelski.menubar-manager.FakeItems"), (-5407, 29, 130, "dev.lubelski.menubar-manager.FakeItems"),
+        (-5378, 43, 142, "dev.lubelski.menubar-manager.FakeItems"), (-5335, 5016, 128, "dev.lubelski.menubar-manager"),
         (-4022, 32, 32, "Item-0"), (-3990, 37, 92, "FBTwo"), (-3953, 32, 90, "FBLeaf"), (-3921, 64, 86, "FIBeta"),
         (-3857, 32, 80, "FINoop"), (-3825, 36, 78, "FIPopover"), (-3789, 110, 74, "FIWide"),
-        (-3679, 29, 72, "FIMenuA"), (-3650, 43, 88, "FIClock"), (-3607, 5016, 68, "FrostHiddenSeparator"),
-        (-319, 38, 126, "dev.frost.Frost"), (-281, 29, 140, "dev.frost.FakeItems"),
-        (-252, 33, 132, "dev.frost.FakeItems"), (-219, 42, 119, ""), (-177, 177, 113, ""),
-        (1409, 38, 66, "FrostIcon"), (1447, 29, 84, "FIBolt"), (1476, 33, 76, "FIStar"),
+        (-3679, 29, 72, "FIMenuA"), (-3650, 43, 88, "FIClock"), (-3607, 5016, 68, "MenubarManagerHiddenSeparator"),
+        (-319, 38, 126, "dev.lubelski.menubar-manager"), (-281, 29, 140, "dev.lubelski.menubar-manager.FakeItems"),
+        (-252, 33, 132, "dev.lubelski.menubar-manager.FakeItems"), (-219, 42, 119, ""), (-177, 177, 113, ""),
+        (1409, 38, 66, "MenubarManagerIcon"), (1447, 29, 84, "FIBolt"), (1476, 33, 76, "FIStar"),
         (1509, 42, 30, "BentoBox-0"), (1551, 177, 29, "Clock"),
     ]
 
@@ -188,9 +188,9 @@ import CoreGraphics
         let mainRow = Self.windows(Self.collapsedRight.filter { Self.collapsedRightReal.contains($0.id) })
         // Replicas on the lower display: y = 1117, offset 1920 − 1728 = 192 (pushed-out ones are on its row too).
         let belowRow = Self.windows([
-            (-8896, 49, 242, "dev.frost.FakeItems"), (-8847, 5016, 232, "dev.frost.Frost"),
-            (-3831, 32, 227, "com.apple.Spotlight"), (-3415, 5016, 231, "dev.frost.Frost"),
-            (1601, 38, 228, "dev.frost.Frost"), (1639, 29, 243, "dev.frost.FakeItems"),
+            (-8896, 49, 242, "dev.lubelski.menubar-manager.FakeItems"), (-8847, 5016, 232, "dev.lubelski.menubar-manager"),
+            (-3831, 32, 227, "com.apple.Spotlight"), (-3415, 5016, 231, "dev.lubelski.menubar-manager"),
+            (1601, 38, 228, "dev.lubelski.menubar-manager"), (1639, 29, 243, "dev.lubelski.menubar-manager.FakeItems"),
             (1701, 42, 222, ""), (1743, 177, 216, ""),
         ], y: 1117)
         let all = mainRow + belowRow
@@ -310,10 +310,10 @@ import CoreGraphics
         // (the old rule would drop them).
         let notched = MenuBarDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1800, height: 1169), menuBarHeight: 39)
         let external = MenuBarDisplay(id: 2, frame: CGRect(x: -5120, y: 0, width: 5120, height: 1440), menuBarHeight: 30)
-        let real = Self.windows([(-3487, 29, 1, "X"), (-3458, 5016, 2, "FrostHiddenSeparator"),
-                                 (1558, 29, 3, "FrostIcon"), (1587, 29, 4, "V")], height: 39)
-        let replicas = Self.windows([(-3487 - 1800, 29, 11, "b"), (-3458 - 1800, 5016, 12, "dev.frost.Frost"),
-                                     (-242, 29, 13, "dev.frost.Frost"), (-213, 29, 14, "b")], height: 30)
+        let real = Self.windows([(-3487, 29, 1, "X"), (-3458, 5016, 2, "MenubarManagerHiddenSeparator"),
+                                 (1558, 29, 3, "MenubarManagerIcon"), (1587, 29, 4, "V")], height: 39)
+        let replicas = Self.windows([(-3487 - 1800, 29, 11, "b"), (-3458 - 1800, 5016, 12, "dev.lubelski.menubar-manager"),
+                                     (-242, 29, 13, "dev.lubelski.menubar-manager"), (-213, 29, 14, "b")], height: 30)
         let r = MenuBarDisplayResolver.resolve(windows: real + replicas, displays: [notched, external], mainDisplayID: 1,
                                                controls: FrostControlFrames(icon: real[2].frame, hidden: real[1].frame,
                                                                             alwaysHidden: nil))
@@ -390,11 +390,11 @@ struct SyntheticBar {
 
     static let items: [Item] = [
         Item(id: 1, title: "AlwaysA", width: 49), Item(id: 2, title: "AlwaysB", width: 32),
-        Item(id: 3, title: "FrostAlwaysHiddenSeparator", width: 0),
+        Item(id: 3, title: "MenubarManagerAlwaysHiddenSeparator", width: 0),
         Item(id: 4, title: "HiddenA", width: 37), Item(id: 5, title: "Clockish", width: 36),
         Item(id: 6, title: "HiddenC", width: 110),
-        Item(id: 7, title: "FrostHiddenSeparator", width: 0),
-        Item(id: 8, title: "FrostIcon", width: 38), Item(id: 9, title: "Visible", width: 29),
+        Item(id: 7, title: "MenubarManagerHiddenSeparator", width: 0),
+        Item(id: 8, title: "MenubarManagerIcon", width: 38), Item(id: 9, title: "Visible", width: 29),
         Item(id: 10, title: "BentoBox-0", width: 42), Item(id: 11, title: "Clock", width: 177),
     ]
 
@@ -414,8 +414,8 @@ struct SyntheticBar {
         var result: [(Item, CGRect)] = []
         for item in Self.items.reversed() {
             var width = item.width
-            if item.title == "FrostHiddenSeparator" { width = widths.hidden }
-            if item.title == "FrostAlwaysHiddenSeparator" { width = widths.alwaysHidden }
+            if item.title == "MenubarManagerHiddenSeparator" { width = widths.hidden }
+            if item.title == "MenubarManagerAlwaysHiddenSeparator" { width = widths.alwaysHidden }
             if !real, let override = replicaWidthOverride[item.title] { width = override }
             x -= width
             result.append((item, CGRect(x: x, y: display.frame.minY, width: width, height: display.menuBarHeight)))
@@ -426,8 +426,8 @@ struct SyntheticBar {
     mutating func real(on display: MenuBarDisplay, state: State) -> [RawStatusWindow] {
         let laid = layout(on: display, state: state, real: true)
         func frame(_ title: String) -> CGRect? { laid.first { $0.0.title == title }?.1 }
-        controls = FrostControlFrames(icon: frame("FrostIcon"), hidden: frame("FrostHiddenSeparator"),
-                                      alwaysHidden: frame("FrostAlwaysHiddenSeparator"))
+        controls = FrostControlFrames(icon: frame("MenubarManagerIcon"), hidden: frame("MenubarManagerHiddenSeparator"),
+                                      alwaysHidden: frame("MenubarManagerAlwaysHiddenSeparator"))
         realIDs = laid.map(\.0.id)
         return laid.map { item, frame in
             RawStatusWindow(windowID: item.id, frame: frame, title: item.title,

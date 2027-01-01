@@ -3,7 +3,7 @@ import Foundation
 
 /// Frost Bar live refresh statistics: logs a one-line summary when the panel closes (average / max time per round,
 /// pause reasons) and one line on each pause / resume. Per-round timings are logged only with
-/// `FROST_LIVE_REFRESH_TRACE=1` (see `FrostBarController`).
+/// `MENUBAR_MANAGER_LIVE_REFRESH_TRACE=1` (see `FrostBarController`).
 struct LiveRefreshStats {
     /// Time breakdown of one round.
     struct Timing: CustomStringConvertible {

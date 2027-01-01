@@ -223,7 +223,7 @@ struct FrostBarContent: View {
             case .ready:
                 grid
             case .empty:
-                StatusMessage(symbol: "snowflake", tint: .cyan, title: "No Hidden Icons",
+                StatusMessage(symbol: "menubar.arrow.down.rectangle", tint: .indigo, title: "No Hidden Icons",
                               detail: "Drag icons into the Hidden section in the layout editor.") {
                     PillButton(title: "Arrange Icons…", symbol: "square.grid.3x1.below.line.grid.1x2",
                                action: actions.openSettings)
@@ -231,7 +231,7 @@ struct FrostBarContent: View {
             case .unreadable:
                 StatusMessage(symbol: "exclamationmark", tint: .orange, title: "Can’t Read Menu Bar Icons",
                               detail: state.usesSystemProtectionOverride
-                                  ? "Check System Settings → Privacy & Security → System & App Protection Override and allow Frost for your menu bar apps."
+                                  ? "Check System Settings → Privacy & Security → System & App Protection Override and allow Menubar Manager for your menu bar apps."
                                   : "The menu bar icons can’t be read right now. Refresh to try again.") {
                     if state.usesSystemProtectionOverride {
                         PillButton(title: "Open System Settings", symbol: "gear",
@@ -245,8 +245,8 @@ struct FrostBarContent: View {
                 StatusMessage(symbol: "lock.fill", tint: .orange,
                               title: state.usesSystemProtectionOverride ? "Menu Bar Access Required" : "Accessibility Required",
                               detail: state.usesSystemProtectionOverride
-                                  ? "Enable Frost under Privacy & Security → System & App Protection Override."
-                                  : "The Frost Bar needs the Accessibility permission.") {
+                                  ? "Enable Menubar Manager under Privacy & Security → System & App Protection Override."
+                                  : "The Icon Bar needs the Accessibility permission.") {
                     PillButton(title: "Grant Access", symbol: "arrow.up.forward", action: actions.grantAccessibility)
                 }
             case .loading:
@@ -428,11 +428,11 @@ private extension GlyphTone {
 // MARK: - Glass
 
 private extension View {
-    /// The panel's glass. When checking layout via offscreen rendering (compile condition `FROST_OFFSCREEN_RENDER`),
+    /// The panel's glass. When checking layout via offscreen rendering (compile condition `MENUBAR_MANAGER_OFFSCREEN_RENDER`),
     /// `cacheDisplay` cannot draw glass, or even the images inside it, so an approximate translucent fill is used
     /// instead; the app itself always uses real glass.
     @ViewBuilder func frostBarGlass(in shape: some Shape) -> some View {
-        #if FROST_OFFSCREEN_RENDER
+        #if MENUBAR_MANAGER_OFFSCREEN_RENDER
         background {
             shape.fill(Color(nsColor: .windowBackgroundColor).opacity(0.86))
                 .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
@@ -584,7 +584,7 @@ private struct ScreenRecordingHint: View {
                     HStack(spacing: 6) {
                         Image(systemName: "arrow.clockwise")
                             .foregroundStyle(.orange)
-                        Text("Turn on Frost in System Settings, then relaunch.")
+                        Text("Turn on Menubar Manager in System Settings, then relaunch.")
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
