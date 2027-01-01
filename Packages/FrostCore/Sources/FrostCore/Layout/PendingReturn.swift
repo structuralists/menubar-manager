@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Where an icon Frost moved out temporarily (the background capture of items behind the notch) must go back to if
+/// Where an icon Frost moved out temporarily (to open its menu from the Frost Bar) must go back to if
 /// Frost quits before it can move it back itself (`SectionKeeper.pendingReturns`): its section and the identities of
 /// its neighbours in that section at move-out time, so the next launch puts it back into its exact slot rather than at
 /// the section's edge.

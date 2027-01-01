@@ -50,10 +50,10 @@ the commit count.
   - `Layout/`: section classification, drop indices, layout reconciliation, panel positioning, placement of new items,
     the persisted item memory (`ItemMemoryStore`: seen icons, remembered sections, identity migration)
   - `Moving/`: ⌘-drag moves (`ItemMover`), click forwarding (`ItemClicker`), restore plans, activation handoff
-  - `Capture/`: ScreenCaptureKit captures, glyph brightness, the disk cache, live refresh policy
+  - `Capture/`: ScreenCaptureKit captures, glyph brightness, the disk cache
   - `Permissions/`
 - `Frost/`: app layer. `Sections/SectionController` (the three status items and the section state machine),
-  `FrostBar/` (`FrostBarController` is split into panel, `+LiveRefresh`, `+Forwarding` and `+ObscuredCapture` files),
+  `FrostBar/` (`FrostBarController` is split into panel and `+Forwarding` files),
   `Settings/` (including the layout editor), `Onboarding/`, `Support/` (preferences, `EventMonitors`, the Debug-only
   `FrameProbe`), `App/` (`AppModel` wires the components and navigation callbacks together).
   `Resources/Localizable.xcstrings`: the String Catalog (English base, zh-Hans).
@@ -97,7 +97,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   once at launch from the major version (26 → `.windowList`, 27 → `.accessibility`, anything else → `.noticeOnly`;
   later versions stay unsupported until measured), and `RunningOS` is what the app layer reads. `.noticeOnly` creates
   only the snowflake (`SectionController.installNoticeOnly`): no separators (never removed either, so their saved
-  positions stay), no scanner, Frost Bar, new-item placement, captures, freeze frames or layout editing, and no
+  positions stay), no scanner, Frost Bar, new-item placement, captures or layout editing, and no
   onboarding; the snowflake's menu and Settings show the notice, and Sparkle keeps working so a supporting release can
   arrive. Anything new that touches the menu bar must stay behind this gate. Test it on macOS 26 with
   `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1`, and on macOS 27 in the `frost-test-27` VM (`testing-vm.md`, "macOS 27 VM").
@@ -127,22 +127,11 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
 - A separator with `length = 10_000` is clamped to a 5016 pt wide window, which is enough to push the items on its
   left off screen; `length = 0` still leaves 16 pt of blank space (narrowed to 1 pt with a constraint trick).
 - Windows off screen (pushed out, under the notch) cannot be captured (ScreenCaptureKit −3811), so only items with
-  `isOnScreen` are captured and cached (memory + disk `~/Library/Caches/dev.lubelski.menubar-manager/items/`). While the Frost
-  Bar is open, a "live refresh" runs once per second (`LiveRefreshPolicy`: cadence and pause rules). The temporary
-  expansion must happen under a freeze frame (`MenuBarFreezeFrame`, layer 26, click-through, covering only the area
-  **left** of Frost's item); if the freeze frame fails, don't expand, and remove the freeze frame only after the
-  collapse is **confirmed** — a user seeing the menu bar expand and collapse is a bug. The freeze-frame capture must
-  **include** Frost's own windows: the Frost Bar panel's shadow reaches into the menu bar, and excluding it makes the
-  strip of menu bar above the panel flash once per second; start the first round only after the panel's appearance
-  animation finishes. The freeze-frame capture must also set `SCScreenshotConfiguration.ignoreShadows = false`: by
-  default it **ignores window shadows**, and since the macOS 26 menu bar is transparent, the shadow of a window right
-  below it (a maximized browser, etc.) darkens the menu bar's bottom edge, so a freeze frame without that shadow
-  brightens once per second (measured on a real Mac; it can't be reproduced in the VM because windows there don't
-  touch the menu bar — when verifying, place a window directly below the menu bar). The top edge of the Frost Bar
-  panel window sits exactly at the menu bar's bottom edge (`FrostBarMetrics.topInset`), so the panel shadow is not
-  drawn into the menu bar. Each round holds `ItemMover.transaction` from showing the freeze frame until it is removed;
-  click forwarding waits for that. The freeze frame's screenshot is taken before the transaction, so a click during it
-  doesn't wait (the round then gives up if a transaction ran meanwhile: the screenshot would be stale).
+  `isOnScreen` are captured and cached (memory + disk `~/Library/Caches/dev.lubelski.menubar-manager/items/`). The
+  Frost Bar shows those saved pictures and never expands the menu bar to take new ones: they are taken when the items
+  are on screen anyway, in the layout editor and after a menu opened from the bar has closed. The top edge of the Frost
+  Bar panel window sits exactly at the menu bar's bottom edge (`FrostBarMetrics.topInset`), so the panel shadow is not
+  drawn into the menu bar.
   Never put any Frost window at layer 25: the scanner treats layer-25 windows on the menu bar row as status items.
 - Capturing several status items at once: an `SCContentFilter(display:including:)` containing only those items'
   windows + `backgroundColor = .clear` yields crops that are pixel-identical (alpha included) to per-window
@@ -154,7 +143,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   "unchanged" after a timeout as stable.
 - `NSPanel.isFloatingPanel = true` resets `level` to `.floating`: the Frost Bar panel actually sits at layer 3.
 - **Spaces (desktops)**: the menu bar and its status items are the same on every desktop, but Frost's windows are not.
-  Every window Frost shows over or under the menu bar (the Frost Bar panel, freeze frames) needs `.canJoinAllSpaces`.
+  Every window Frost shows over or under the menu bar (the Frost Bar panel) needs `.canJoinAllSpaces`.
   The Settings window lives on one desktop, and the layout editor pauses while that window is occluded, so editing is
   **desktop-dependent**: Settings left open on the Layout tab, visible but not key (another app frontmost), holds the
   menu bar in editing state only while its desktop is showing. Up to 0.4.1 a snowflake click in editing state was
@@ -165,14 +154,11 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   click logs why at notice level.
 - Items that don't fit under the notch have `isOnScreen == false`, and their x does not reflect the real order;
   moves involving them must happen in the collapsed state (`whileCollapsedForMove`). Some even lie left of the display
-  like pushed-out items. They are captured in the background by moving them right of the Frost icon one at a time
-  (`FrostBarController+ObscuredCapture`, `ObscuredCapturePolicy`) under a whole-menu-bar freeze frame at level 501: a
-  ⌘-drag draws the lifted item over the Frost icon in layer-500 drag windows, which show through a layer-26 freeze
-  frame. The freeze frame stays up until the item is back (a held mouse button delays the move back; the overlay's
-  safety net is extended meanwhile, `ObscuredCapturePolicy.RestoreStep`), and the item's return is persisted before it
-  is moved out, so quitting mid-wait leaves it for the next launch (`SectionKeeper.pendingReturns`), with the
-  identities of its neighbours (`PendingReturn`, same key and 0.3.2's format plus optional `right` / `left`), so it
-  goes back into its exact slot, or to the section's edge when they are gone.
+  like pushed-out items.
+  An icon moved out for a click has its return persisted before the move, so quitting meanwhile leaves it for the next
+  launch (`SectionKeeper.pendingReturns`), with the identities of its neighbours (`PendingReturn`, same key and 0.3.2's
+  format plus optional `right` / `left`), so it goes back into its exact slot, or to the section's edge when they are
+  gone.
 - AXPress blocks when it opens an NSMenu and returns `.cannotComplete`, but the menu is in fact open — don't add a
   click on top. `com.apple.*` items are always clicked directly with HID CGEvents.
 - After a ⌘-drag the dragged item may get stuck in the "pressed" state; post an extra mouse-up before clicking.
@@ -189,7 +175,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   `UserMouseButtons.pressCount`; Frost's session-tap events don't count) and retries such an attempt without using up
   `maxAttempts` (`MoveAttempts`). A ⌘-drag posted while a menu is open doesn't take effect and closes the menu
   (measured: a menu the user opened right before a Frost Bar move back closed ~0.4 s later): moves that can wait pass
-  `yieldingToMenus` (never under a freeze frame, which covers menus). After a fallback to the section's edge, the Frost
+  `yieldingToMenus`. After a fallback to the section's edge, the Frost
   Bar makes one corrective move into the slot (`RestorePlan.correction`). Time a click against a move back with
   `scripts/vm/guest-moveback-click.swift`.
 - `@Observable` notifies on every assignment, equal or not: the scanner publishes `items` / `status` only when they
@@ -226,12 +212,6 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   icon the icon is one item further left than where users click.
 - Launches and quits of menu-bar-only apps (LSUIElement) don't trigger `NSWorkspace` launch/terminate
   notifications; observe the list of running apps instead.
-- When verifying the freeze frame / anything that "lays a screenshot over the screen", **don't use only a black
-  wallpaper**: shadows and color shifts are invisible on black. Use a colorful gradient wallpaper + a wide-gamut
-  display profile (`scripts/vm/set-display-profile.swift`, see `docs/testing-vm.md`, "Verification techniques"),
-  and trust the **VNC framebuffer**: comparing ScreenCaptureKit captures with each other can't reveal differences
-  in the compositor (the freeze frame and the real menu bar are pixel-identical in SCK, while in the framebuffer
-  they still differ by ≤ 2 levels on gradients, a known rounding difference).
 - Don't grab the VNC framebuffer while doing timing or frame-by-frame checks in the VM: it slows the guest down
   (the clock skips seconds, refreshes show 0.5–0.8 s outliers). `screencapture -v` only emits frames when the image
   changes, so it can't tell whether a clock is on time (use a probe that captures the clock window).

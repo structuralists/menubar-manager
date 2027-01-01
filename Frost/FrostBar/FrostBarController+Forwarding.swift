@@ -24,14 +24,6 @@ extension FrostBarController {
                 return
             }
             self.forwardTrace?.mark("started")
-            // A live refresh round holds the move transaction (temporary expansion): wait for it to collapse and
-            // remove its freeze frame before moving. A round still taking its freeze-frame screenshot doesn't hold it
-            // and gives up once it sees this click (`captureWhileExpanded`): no need to wait for it.
-            if let capture = self.captureTask, self.app.mover.isBusy {
-                FrostLog.frostBar.notice("activation waits for the live refresh cycle to restore the collapsed state")
-                await capture.value
-                self.forwardTrace?.mark("liveRefreshDone")
-            }
             // The previous move-back failed and awaits a retry: retry now, or it would stay in the Visible section
             // after this move.
             await self.flushRestoreRetry()
@@ -49,10 +41,10 @@ extension FrostBarController {
     /// The current (or most recent) click forwarding task; tests and reopening the panel wait for it.
     var pendingActivation: Task<Void, Never>? { activationTask }
 
-    /// Whether a click forward, capture round, background capture or move-back retry is still pending (quitting must
-    /// wait for them, or a moved-out icon would stay in the Visible section).
+    /// Whether a click forward or move-back retry is still pending (quitting must wait for them, or a moved-out icon
+    /// would stay in the Visible section).
     var hasPendingWork: Bool {
-        activationTask != nil || captureTask != nil || restoreRetryTask != nil || obscuredCaptureTask != nil
+        activationTask != nil || restoreRetryTask != nil
     }
 
     /// Called before quitting: cancels a click forward waiting for its menu to close (it still moves back after
@@ -64,10 +56,6 @@ extension FrostBarController {
             activation.cancel()
             await activation.value
         }
-        if let capture = captureTask { await capture.value }
-        // A background capture sees the shutdown at its next checkpoint and moves its item back right away.
-        obscuredLoop?.cancel()
-        if let obscured = obscuredCaptureTask { await obscured.value }
         await flushRestoreRetry()
     }
 
@@ -195,10 +183,6 @@ extension FrostBarController {
         let sections = app.sections, scanner = app.scanner, mover = app.mover
         forwardTrace?.mark("transaction")
         guard !sections.isEditing else { throw FrostBarError.editing }
-        if sections.state != .collapsed {
-            sections.setState(.collapsed)
-            await sections.waitForSettle()
-        }
         scanner.rescan()
         // With an unknown owner only menus (layer 101) can be detected, not popovers (layer 25, matched by owner): after
         // 1 s of "nothing opened" the icon would be moved back while its popover is open. Force an ownership read first.
@@ -379,10 +363,6 @@ extension FrostBarController {
                         try await self.restoreIfNeeded(plan, controls: controls, yieldingToMenus: true)
                     }
                 } else {
-                    if sections.state != .collapsed {
-                        sections.setState(.collapsed)
-                        await sections.waitForSettle()
-                    }
                     try await restoreIfNeeded(plan, controls: controls, yieldingToMenus: true)
                 }
             }
@@ -394,8 +374,9 @@ extension FrostBarController {
 
     /// Moves the item back if it isn't in its slot (still outside its original section, or in it but elsewhere, e.g. at
     /// its edge after a fallback); does nothing if it's back or gone.
-    /// `yieldingToMenus`: see `ItemMover.move` (not under a freeze frame, which hides menus).
-    func restoreIfNeeded(_ plan: RestorePlan, controls: FrostControlWindows, yieldingToMenus: Bool = false) async throws {
+    /// `yieldingToMenus`: see `ItemMover.move`.
+    private func restoreIfNeeded(_ plan: RestorePlan, controls: FrostControlWindows, yieldingToMenus: Bool = false)
+        async throws {
         if app.backend == .accessibility {
             if let error = await restore(plan, controls: controls, yieldingToMenus: yieldingToMenus) { throw error }
             return
@@ -479,26 +460,18 @@ extension FrostBarController {
                 """)
             forwardTrace = nil
         }
-        lingeringPresentation = []
-        let hooks = Self.nonMenuHooks(fallback: fallback, handOff: handOff) { [weak self] windows in
-            await self?.recordPresentation(windows)
-        }
+        let hooks = Self.nonMenuHooks(fallback: fallback, handOff: handOff)
         let outcome = try await ItemClicker.waitForPresentationToClose(baseline: baseline, ownerPID: item.pid,
                                                                        nonMenuHooks: hooks)
         if outcome == .timedOut || outcome == .abandoned {
-            // The presentation may still be on screen: Frost Bar live refresh pauses until it's gone
-            // (`LiveRefreshPolicy`).
             FrostLog.frostBar.notice("presentation of item \(id): \(String(describing: outcome), privacy: .public); restoring the icon")
-        } else {
-            lingeringPresentation = []
         }
         fallback?.stop()
         // The presentation is over: hand activation back early (no need to wait for the move back).
         handOff?.finish()
-        // Warm the screenshot cache while we're here: the item is in the Visible section with its menu closed (no
-        // pressed highlight); once back in the Hidden section it can't be captured. Skipped when the Frost Bar is
-        // waiting to open (it ends the linger at once; its live refresh captures the item anyway).
-        if app.permissions.canCaptureImages, !endLingerRequested, !Self.screenCaptureDisabledForTests {
+        // Take a new picture while the item is in the Visible section with its menu closed (no pressed highlight); once
+        // it is hidden again it can't be captured. Skipped when the Frost Bar is waiting to open.
+        if app.permissions.canCaptureImages, !endLingerRequested {
             app.scanner.rescan()
             if let fresh = app.scanner.items.first(where: { $0.windowID == id && $0.isOnScreen }) {
                 await app.capturer.capture([fresh])
@@ -563,19 +536,13 @@ extension FrostBarController {
         ScreenCoordinates.cgPoint(fromAppKit: NSEvent.mouseLocation)
     }
 
-    private func recordPresentation(_ windows: Set<CGWindowID>) {
-        lingeringPresentation = windows
-    }
-
-    /// When a non-menu presentation appears: record its windows (`record`), hand activation to its app, then install
-    /// the outside-click fallback monitors.
-    private static func nonMenuHooks(fallback: OutsideClickFallback?, handOff: ActivationHandOff?,
-                                     record: @escaping @Sendable (Set<CGWindowID>) async -> Void)
+    /// When a non-menu presentation appears: hand activation to its app, then install the outside-click fallback
+    /// monitors.
+    private static func nonMenuHooks(fallback: OutsideClickFallback?, handOff: ActivationHandOff?)
         -> NonMenuPresentationHooks {
         let fallbackHooks = fallback?.hooks
         return NonMenuPresentationHooks(
             presented: { windows in
-                await record(windows)
                 await handOff?.activateTarget()
                 await fallbackHooks?.presented(windows)
             },

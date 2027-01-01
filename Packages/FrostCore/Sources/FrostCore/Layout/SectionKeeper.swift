@@ -34,8 +34,8 @@ public struct SectionKeeper: Equatable, Sendable {
     /// Windows seen during this run but not yet checked against `memory` (a restore is pending or not possible yet).
     public private(set) var unsettled: Set<CGWindowID> = []
 
-    /// identity -> the section Frost must move that icon back to: Frost moved it out temporarily (the background
-    /// capture of items behind the notch) and quit before it could move it back (`ObscuredCapturePolicy.RestoreStep`).
+    /// identity -> the section Frost must move that icon back to: Frost moved it out temporarily (to open its
+    /// menu from the Frost Bar) and quit before it could move it back.
     /// Loaded at launch; a window with such an identity is moved back when first seen (regardless of the "keep icons in
     /// their sections" setting: it was Frost's own move), and the entry is dropped once that was attempted or the window
     /// is seen in that section.

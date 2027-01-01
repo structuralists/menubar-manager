@@ -18,10 +18,6 @@ final class FrostBarModel {
     /// Maximum size of the panel's visible content (computed per screen by the controller).
     var maxWidth: CGFloat = 800
     var maxHeight: CGFloat = 800
-    /// Layout frozen on screen while a temporary expansion captures missing screenshots (positions near the notch aren't
-    /// reliable while expanded, and freezing keeps icons from jumping).
-    var frozenLayout: MenuBarLayout?
-
     @ObservationIgnored private unowned let app: AppModel
     @ObservationIgnored private var presentationSnapshot = PresentationSnapshot<FrostBarState>()
     /// Each tile's widest width this session (see `TileWidthMemory`). Updated while deriving `state`: holding a width
@@ -51,7 +47,7 @@ final class FrostBarModel {
     /// The panel shows the user's Hidden section, plus Always Hidden on Option-click. On macOS 27 the
     /// arrangement is persisted independently of transient AX geometry, just as it is in the layout editor.
     var layout: MenuBarLayout {
-        frozenLayout ?? app.arrangedLayout
+        app.arrangedLayout
     }
 
     var phase: FrostBarState.Phase {

@@ -1,7 +1,7 @@
 /// What Frost can do with the permissions it has. Accessibility is what hiding icons, the Frost Bar, the layout editor
 /// and every move need (owners, identities, clicks, ⌘-drags); Screen Recording is an
-/// optional upgrade that only adds real images of the icons (captures, the disk cache, live refresh under a freeze
-/// frame). Without it, tiles show the owning app's icon.
+/// optional upgrade that only adds real images of the icons (captures and their disk cache).
+/// Without it, tiles show the owning app's icon.
 public struct PermissionCapabilities: Equatable, Sendable {
     public var accessibility: Bool
     public var screenRecording: Bool
@@ -21,10 +21,6 @@ public struct PermissionCapabilities: Equatable, Sendable {
 
     /// Capturing images of icons (and reading / writing their disk cache).
     public var canCaptureImages: Bool { screenRecording && capturesSupported }
-
-    /// The Frost Bar's live refresh (temporary expansions under a freeze frame to capture hidden icons): it needs the
-    /// Frost Bar and captures.
-    public var canLiveRefresh: Bool { canManageItems && canCaptureImages }
 
     /// Everything works but icons are shown as app-icon tiles: suggest granting Screen Recording for real images.
     /// Never where captures aren't supported at all — there the grant would change nothing, and asking for it would

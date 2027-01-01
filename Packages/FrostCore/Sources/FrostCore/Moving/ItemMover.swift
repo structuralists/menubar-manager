@@ -95,9 +95,6 @@ public final class ItemMover {
     /// whole transaction spanning awaits from being interleaved, so every move (including Frost Bar's entire
     /// "move out → click → move back" flow) must be wrapped in `transaction`.
     public private(set) var isBusy = false
-    /// Incremented whenever a transaction starts, so work prepared outside a transaction (the Frost Bar's freeze-frame
-    /// screenshot) can tell whether a move may have happened meanwhile.
-    public private(set) var transactionCount = 0
 
     /// Frost is quitting (`beginShutdown`): new transactions throw `.shuttingDown` unless they are the move-back
     /// work quitting itself runs, and every move gets at most `shutdownMaxAttempts` attempts so quitting stays
@@ -154,7 +151,6 @@ public final class ItemMover {
         guard !isShuttingDown || allowedDuringShutdown else { throw ItemMoveError.shuttingDown }
         guard !isBusy else { throw ItemMoveError.busy }
         isBusy = true
-        transactionCount &+= 1
         defer { isBusy = false }
         return try await body()
     }

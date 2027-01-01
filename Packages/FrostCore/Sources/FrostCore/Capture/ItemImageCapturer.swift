@@ -28,7 +28,7 @@ public final class ItemImageCapturer {
     /// refresh, so a new capture of an item whose width changed (e.g. longer text) is not stretched.
     public private(set) var sizes: [CGWindowID: CGSize] = [:]
 
-    /// `SCShareableContent` cache used for captures (the freeze frame uses it too).
+    /// `SCShareableContent` cache used for captures.
     @ObservationIgnored public let contentCache = ShareableContentCache()
     /// Fingerprint of each capture's pixels (`PixelFingerprint`: dimensions + SHA-256), used to detect "the new
     /// capture is identical to the existing one" without keeping a full uncompressed BGRA copy in memory.
@@ -36,11 +36,6 @@ public final class ItemImageCapturer {
     @ObservationIgnored private var lastFallbackCount = 0
     /// macOS 27: items whose crop was background only in the most recent capture (log only on change).
     @ObservationIgnored private var lastUndrawnCount = 0
-    /// Number of items captured per window in the most recent `capture` (strip capture failed or the frame changed
-    /// around the capture); for statistics.
-    @ObservationIgnored public private(set) var lastPerWindowCount = 0
-    /// Debug: log items whose frame is inconsistent during strip capture (`MENUBAR_MANAGER_LIVE_REFRESH_TRACE=1`).
-    @ObservationIgnored public var traceStripMismatches = false
     /// Display hosting the scanned menu bar (the active menu bar, `MenuBarItemScanner.menuBarDisplay`); strip capture
     /// and scale follow it. Injected by the app layer; defaults to the main display.
     @ObservationIgnored public var menuBarDisplayID: () -> CGDirectDisplayID = { CGMainDisplayID() }
@@ -63,8 +58,8 @@ public final class ItemImageCapturer {
     @ObservationIgnored private let diskCache: ItemImageDiskCache?
     /// Expired entries are pruned at the first disk cache access, then once a day.
     @ObservationIgnored private var pruneSchedule = PeriodicSchedule(interval: .seconds(24 * 3600))
-    /// Disk writes per item at most once per `diskWriteInterval` (live refresh recaptures changing icons every
-    /// second); the newest held-back capture is written when due, or by `flushDiskCache()`.
+    /// Disk writes per item at most once per `diskWriteInterval` (the layout editor keeps recapturing
+    /// changing icons); the newest held-back capture is written when due, or by `flushDiskCache()`.
     @ObservationIgnored private var diskWrites = DiskWriteThrottle<ItemImageCacheKey, DiskWrite>(
         interval: ItemImageCapturer.diskWriteInterval)
     public static let diskWriteInterval: Duration = .seconds(60)
@@ -100,12 +95,7 @@ public final class ItemImageCapturer {
         stale.formUnion(images.keys)
         pixelFingerprints.removeAll()
         diskMisses.removeAll()
-        capturesInvalidated()
     }
-
-    /// Called when existing captures became invalid (`appearanceDidChange`), so work that stopped because every
-    /// capture was current (the background capture of items behind the notch) can start again.
-    @ObservationIgnored public var capturesInvalidated: () -> Void = {}
 
     /// Returns the items in `images` that have no current capture (none yet, or a stale one from the previous
     /// appearance), for the caller to capture. Fills from the disk cache first (see `loadCached(_:)`).
@@ -262,52 +252,22 @@ public final class ItemImageCapturer {
     /// First captures one menu bar strip covering these items (containing only their windows, transparent background;
     /// see `StripCrop`), then crops each item by its frame; items whose frame differs before and after the capture
     /// (still moving) or that cannot be cropped fall back to per-window capture. Items whose pixels are identical to
-    /// the existing capture are not updated (no redraw, no reclassification, no disk write): Frost Bar's live refresh
-    /// captures once per second and the vast majority of icons do not change.
+    /// the existing capture are not updated (no redraw, no reclassification, no disk write): the vast majority of
+    /// icons do not change.
     ///
     /// Caches of windows that no longer exist are cleared; caches of still-existing windows outside the given set are
     /// kept. New captures are also written to the disk cache (overwriting old entries), each item at most once per
     /// `diskWriteInterval` (see `flushDiskCache()`).
-    @discardableResult
-    public func capture(_ items: [MenuBarItem]) async -> Set<CGWindowID> {
-        await captureReporting(items).obtained
-    }
-
-    /// What one `captureReporting` call did with each item.
-    public struct CaptureReport: Equatable, Sendable {
-        /// Items a new capture was stored for (it differs from the previous one, or there was none).
-        public var changed: Set<CGWindowID> = []
-        /// Items whose new capture is pixel-identical to the stored one (left as is).
-        public var unchanged: Set<CGWindowID> = []
-        /// Items ScreenCaptureKit returned an image for (including blank ones that were discarded): what `capture`
-        /// returns.
-        public var obtained: Set<CGWindowID> = []
-        /// The appearance changed meanwhile: the round's results were thrown away (nothing failed).
-        public var discarded = false
-
-        public init(changed: Set<CGWindowID> = [], unchanged: Set<CGWindowID> = [], obtained: Set<CGWindowID> = [],
-                    discarded: Bool = false) {
-            self.changed = changed
-            self.unchanged = unchanged
-            self.obtained = obtained
-            self.discarded = discarded
+    public func capture(_ items: [MenuBarItem]) async {
+        guard CGPreflightScreenCaptureAccess() else { return }
+        if backend == .accessibility {
+            await captureFromMenuBarStrip(items)
+            return
         }
-
-        /// Whether `id` was captured successfully in this round (changed or not). A failed or blank capture leaves the
-        /// previous image in place, so the cache alone can't tell.
-        public func succeeded(_ id: CGWindowID) -> Bool { changed.contains(id) || unchanged.contains(id) }
-    }
-
-    /// `capture`, reporting per item whether the round succeeded and whether the image changed.
-    public func captureReporting(_ items: [MenuBarItem]) async -> CaptureReport {
-        guard CGPreflightScreenCaptureAccess() else { return CaptureReport() }
-        if backend == .accessibility { return await captureMenuBarStripReporting(items) }
         let startGeneration = generation
         let appearance = Self.currentAppearance
         let targets = items.filter(\.isOnScreen)
-        guard let content = await contentCache.content(containing: Set(targets.map(\.windowID))) else {
-            return CaptureReport()
-        }
+        guard let content = await contentCache.content(containing: Set(targets.map(\.windowID))) else { return }
         let windows = Dictionary(content.windows.map { ($0.windowID, $0) }, uniquingKeysWith: { a, _ in a })
         let scale = menuBarScale
         let strip = await captureStrip(targets, windows: windows, displays: content.displays, scale: scale)
@@ -324,9 +284,8 @@ public final class ItemImageCapturer {
             fresh.merge(retried.images) { _, new in new }
         }
         let leftovers = latest.filter { fresh[$0.windowID] == nil }
-        lastPerWindowCount = leftovers.count
         // Capture per window the items whose strip capture failed or whose frame changed during the capture (log the
-        // same count only once: live refresh reaches this every second).
+        // same count only once).
         if leftovers.count != lastFallbackCount {
             lastFallbackCount = leftovers.count
             if !leftovers.isEmpty {
@@ -346,7 +305,7 @@ public final class ItemImageCapturer {
                 fresh[item.windowID] = image
             }
         }
-        guard generation == startGeneration else { return CaptureReport(discarded: true) }
+        guard generation == startGeneration else { return }
         // Copy and classify off the main thread (a first round after opening the Frost Bar replaces every tile).
         let inputs = items.compactMap { item in
             fresh[item.windowID].map { image in
@@ -361,15 +320,14 @@ public final class ItemImageCapturer {
                 }
             }, uniquingKeysWith: { a, _ in a })
         }.value
-        guard generation == startGeneration else { return CaptureReport(discarded: true) }
-        return finish(prepared, items: items, obtained: Set(fresh.keys), appearance: appearance, scale: scale)
+        guard generation == startGeneration else { return }
+        finish(prepared, items: items, obtained: Set(fresh.keys), appearance: appearance, scale: scale)
     }
 
     /// Records what a capture round obtained: stores the changed images, holds back disk writes, prunes caches of
     /// windows that no longer exist. Shared by both backends.
     private func finish(_ prepared: [CGWindowID: FreshCapture], items: [MenuBarItem],
-                        obtained: Set<CGWindowID>, appearance: MenuBarAppearance, scale: CGFloat) -> CaptureReport {
-        var report = CaptureReport(obtained: obtained)
+                        obtained: Set<CGWindowID>, appearance: MenuBarAppearance, scale: CGFloat) {
         var toSave: [(key: ItemImageCacheKey, value: DiskWrite)] = []
         let counts = Dictionary(items.compactMap(\.identity).map { ($0, 1) }, uniquingKeysWith: +)
         for item in items {
@@ -380,11 +338,7 @@ public final class ItemImageCapturer {
                 continue
             }
             // Pixel-identical to the existing capture: leave it as is.
-            guard case .changed(let capture) = result else {
-                report.unchanged.insert(item.windowID)
-                continue
-            }
-            report.changed.insert(item.windowID)
+            guard case .changed(let capture) = result else { continue }
             store(capture.image, tone: capture.tone, style: capture.style, template: capture.template, scale: scale,
                   for: item.windowID)
             pixelFingerprints[item.windowID] = capture.fingerprint
@@ -422,7 +376,6 @@ public final class ItemImageCapturer {
             Task.detached(priority: .utility) { Self.write(toSave, to: diskCache) }
         }
         pruneIfDue()
-        return report
     }
 
     /// Writes the held-back captures to the disk cache now (the Frost Bar closed, the layout editor stopped, Frost is
@@ -466,17 +419,17 @@ public final class ItemImageCapturer {
     /// and cropped by the frames the caller passes (read from Accessibility), and a crop that turns out to be
     /// background only is *not* used — that item simply has no image and keeps its app icon, rather than showing a
     /// neighbour's icon or a piece of wallpaper.
-    private func captureMenuBarStripReporting(_ items: [MenuBarItem]) async -> CaptureReport {
+    private func captureFromMenuBarStrip(_ items: [MenuBarItem]) async {
         let startGeneration = generation
         let targets = items.filter(\.isOnScreen)
         guard !targets.isEmpty,
               let content = await contentCache.content(),
               let display = content.displays.first(where: { $0.displayID == menuBarDisplayID() })
                 ?? content.displays.first
-        else { return CaptureReport() }
+        else { return }
         let scale = menuBarScale
         let captured = await captureMenuBarStrip(targets, display: display, scale: scale)
-        guard generation == startGeneration else { return CaptureReport(discarded: true) }
+        guard generation == startGeneration else { return }
         let inputs = items.compactMap { item in
             captured[item.windowID].map { image in
                 (id: item.windowID, image: image,
@@ -490,8 +443,8 @@ public final class ItemImageCapturer {
                 }
             }, uniquingKeysWith: { a, _ in a })
         }.value
-        guard generation == startGeneration else { return CaptureReport(discarded: true) }
-        return finish(prepared, items: items, obtained: Set(captured.keys), appearance: Self.currentAppearance,
+        guard generation == startGeneration else { return }
+        finish(prepared, items: items, obtained: Set(captured.keys), appearance: Self.currentAppearance,
                       scale: menuBarScale)
     }
 
@@ -590,17 +543,6 @@ public final class ItemImageCapturer {
         let origin = CGPoint(x: bounds.minX + rect.minX, y: bounds.minY + rect.minY)
         let size = CGSize(width: strip.width, height: strip.height)
         var result: [CGWindowID: CGImage] = [:]
-        if traceStripMismatches {
-            for item in targets where before[item.windowID] != item.frame || after[item.windowID] != item.frame {
-                let scanned = "\(item.frame)"
-                let earlier = before[item.windowID].map { "\($0)" } ?? "-"
-                let later = after[item.windowID].map { "\($0)" } ?? "-"
-                FrostLog.capture.info("""
-                    strip capture: item \(item.windowID) moved (scan \(scanned, privacy: .public), \
-                    before \(earlier, privacy: .public), after \(later, privacy: .public))
-                    """)
-            }
-        }
         for item in targets where before[item.windowID] == item.frame && after[item.windowID] == item.frame {
             guard let pixels = StripCrop.pixelRect(of: item.frame, stripOrigin: origin, scale: scale, imageSize: size),
                   let crop = strip.cropping(to: pixels) else { continue }

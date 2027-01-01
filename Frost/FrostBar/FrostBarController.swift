@@ -21,21 +21,12 @@ enum FrostBarError: Error {
 /// popover to close, lingers while the user is still using the item in the menu bar (`ForwardLinger`), then moves it
 /// back.
 ///
-/// The panel is only used while the menu bar is collapsed: then the order of the pushed-out items is reliable (on a
-/// crowded notched display, expanded items that don't fit are stuffed under the notch, where positions are unreliable
-/// and moves can't be verified). If not collapsed when opening the panel or forwarding a click, collapse first (and
-/// don't re-expand afterwards).
+/// Hidden items can't be captured, so the panel shows their saved pictures. New ones are taken whenever the items are on
+/// screen anyway: in the layout editor, and after a menu opened from the panel has closed. A picture can be out of date
+/// until then.
 ///
-/// Live refresh: hidden items can't be captured while collapsed, so the panel first shows cached screenshots, then
-/// every second (start to start, `LiveRefreshPolicy`) expands temporarily under a freeze frame, captures, and
-/// collapses, keeping dynamic icons (temperatures, timers, ...) current. Each round is a move transaction serialized
-/// with click forwarding (a click first waits for the round to collapse again). When the panel closes the loop stops
-/// at once; a round in progress still collapses and removes its freeze frame.
-///
-/// Files: this one opens, closes, warms up and positions the panel; `FrostBarController+LiveRefresh.swift` has the
-/// live refresh loop, `FrostBarController+Forwarding.swift` click forwarding, the linger and moving items back,
-/// `FrostBarController+ObscuredCapture.swift` the background capture of items behind the notch (while the panel is
-/// closed).
+/// Files: this one opens, closes and positions the panel; `FrostBarController+Forwarding.swift` has click forwarding,
+/// the linger and moving items back.
 @MainActor
 final class FrostBarController {
     let model: FrostBarModel
@@ -57,38 +48,12 @@ final class FrostBarController {
 
     private var openTask: Task<Void, Never>?
     private var hideTask: Task<Void, Never>?
-    var captureTask: Task<Void, Never>?
     var activationTask: Task<Void, Never>?
     var refreshTask: Task<Void, Never>?
     /// A delayed retry scheduled after a failed move-back (runs in its own move transaction).
     var restoreRetryTask: Task<Void, Never>?
     static let restoreRetryDelay: Duration = .milliseconds(1500)
 
-    /// The background capture of items behind the notch (`FrostBarController+ObscuredCapture.swift`): the loop that
-    /// decides when to run, the operation in progress (a task that doesn't inherit cancellation: it always moves the
-    /// item back), a click its freeze frame took, and the last reason it waited (logged once per change).
-    var obscuredLoop: Task<Void, Never>?
-    var obscuredCaptureTask: Task<Void, Never>?
-    var interceptedClick: InterceptedClick?
-    var lastObscuredSkip: ObscuredCapturePolicy.SkipReason?
-
-    /// Items still uncapturable after a temporary expansion (under the notch) keep their disk-cached screenshot or app
-    /// icon. When every item is like that, stop expanding (retry only after a layout or display configuration change,
-    /// or a manual refresh); see `LiveRefreshPolicy.Conditions.hasCapturableItems`.
-    var retryPolicy = CaptureRetryPolicy()
-
-    /// The live refresh loop (runs while the panel is open, cancelled on close; a round in progress lives in
-    /// `captureTask` and isn't interrupted by the cancellation).
-    var liveTask: Task<Void, Never>?
-    var lastCycleStart: ContinuousClock.Instant?
-    var lastCycleEnd: ContinuousClock.Instant?
-    /// When the panel was presented this time: the first round waits for the appearance animation to finish
-    /// (`LiveRefreshPolicy.appearanceDuration`).
-    var presentedAt: ContinuousClock.Instant?
-    var liveStats = LiveRefreshStats()
-    /// The last forwarded click's non-menu presentation may stay on screen after the wait times out / gives up; live
-    /// refresh pauses while it's still there.
-    var lingeringPresentation: Set<CGWindowID> = []
     /// Milestones of the click forward in progress, logged once the item has been clicked.
     var forwardTrace: ForwardTrace?
     /// The tile under the pointer (right clicks go to it, see `FrostBarPanel.onSecondaryClick`).
@@ -98,22 +63,12 @@ final class FrostBarController {
     /// Set when the item of a finished click forward must stop lingering in the Visible section (the Frost Bar
     /// reopens); quitting cancels the forward instead.
     var endLingerRequested = false
-    /// Environment variable `MENUBAR_MANAGER_LIVE_REFRESH_TRACE=1` (Debug builds, VM measurements only): log timings for every
-    /// round, and items whose frame changed around a strip capture (`ItemImageCapturer.traceStripMismatches`).
-    #if DEBUG
-    static let traceCycles = ProcessInfo.processInfo.environment["MENUBAR_MANAGER_LIVE_REFRESH_TRACE"] == "1"
-    #else
-    static let traceCycles = false
-    #endif
-
     init(app: AppModel) {
         self.app = app
         model = FrostBarModel(app: app)
 
         let workspace = NSWorkspace.shared.notificationCenter
-        app.capturer.traceStripMismatches = Self.traceCycles
         app.mover.milestone = { [weak self] label, instant in self?.forwardTrace?.mark(label, at: instant) }
-        app.obscuredItemsChanged = { [weak self] in self?.scheduleObscuredCapture() }
         observers.append(workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil,
                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -142,8 +97,8 @@ final class FrostBarController {
                 self.close(animated: false, reason: "screen parameters changed")
             }
         })
-        // Displays asleep, screen locked, another user's session: nobody can see the panel, so close it (which stops
-        // live refresh: no more temporary expansions and captures). The user reopens it when back.
+        // Displays asleep, screen locked, another user's session: nobody can see the panel, so close it. The user
+        // reopens it when back.
         observers.append(NotificationCenter.default.addObserver(
             forName: UserPresenceMonitor.didChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -178,7 +133,7 @@ final class FrostBarController {
             }
             guard showAlwaysHidden == true, !model.showAlwaysHidden else { return }
             if shownAt == nil {
-                // Not on screen yet: present with the section (live refresh starts once presented).
+                // Not on screen yet: present with the section.
                 model.showAlwaysHidden = true
             } else {
                 setAlwaysHidden(true)
@@ -192,12 +147,11 @@ final class FrostBarController {
     /// be stuck is the previous click forward, waiting for its menu / popover to close: end that forward the way
     /// quitting does (cancelling it closes the presentation it opened and moves the item back), so the panel appears.
     private func endStalledOpeningWait() {
-        let waited = openRequestedAt.map { LiveRefreshStats.Timing.ms(.now - $0) } ?? "?"
+        let waited = openRequestedAt.map { Self.milliseconds(.now - $0) } ?? "?"
         guard let activation = activationTask else {
-            let reason = obscuredCaptureTask != nil ? "a background capture" : "the menu bar to settle"
             FrostLog.frostBar.notice("""
                 Menubar Manager icon clicked while the Icon Bar has been opening for \(waited, privacy: .public), waiting for \
-                \(reason, privacy: .public); keeping it open
+                the menu bar to settle; keeping it open
                 """)
             return
         }
@@ -214,8 +168,10 @@ final class FrostBarController {
         if show {
             model.isAlwaysHiddenFading = false
             withAnimation(FrostBarMetrics.sectionAnimation) { model.showAlwaysHidden = true }
-            // Refresh the newly shown section right away (don't wait for the next cycle).
-            restartLiveRefresh(immediately: true)
+            // Opening the panel loaded the saved pictures of the sections it showed then, without this one.
+            if app.permissions.canCaptureImages {
+                Task { await app.capturer.preloadCached(requestedItems) }
+            }
             return
         }
         // Fade the section out first, then shrink.
@@ -256,7 +212,6 @@ final class FrostBarController {
         model.showAlwaysHidden = showAlwaysHidden
         model.isAlwaysHiddenFading = false
         model.beginSession()
-        liveStats = LiveRefreshStats()
         #if DEBUG
         openCount += 1
         if let screen = app.sections.iconWindow?.screen ?? NSScreen.main {
@@ -271,15 +226,9 @@ final class FrostBarController {
                 FrostLog.frostBar.notice("Icon Bar opening: waiting for the click forward in progress")
                 await activation.value
             }
-            // A background capture of an item behind the notch is moving it (the click that opens the panel was taken
-            // by its freeze frame and replayed, or the panel opened another way): wait until it's back in its slot.
-            if let capture = self?.obscuredCaptureTask {
-                FrostLog.frostBar.notice("Icon Bar opening: waiting for the background capture in progress")
-                await capture.value
-            }
             await self?.flushRestoreRetry()
             guard let self, self.isOpen, !Task.isCancelled else { return }
-            await self.prepareLayout()
+            self.prepareLayout()
             guard self.isOpen, !Task.isCancelled else { return }
             // Load disk-cached captures off the main thread before presenting so tiles show icons on the first frame
             // without keeping SwiftUI glass, Metal, or ScreenCaptureKit warm at launch.
@@ -291,22 +240,19 @@ final class FrostBarController {
             self.present()
             if self.returnAnchorMaxX != nil {
                 // Presented while the icons still slide after the move back: wait for them to settle, then anchor to
-                // the icon's real frame, before live refresh may freeze the menu bar.
+                // the icon's real frame.
                 await self.app.sections.waitForSettle()
                 self.returnAnchorMaxX = nil
                 guard self.isOpen, !Task.isCancelled else { return }
                 self.reposition(allowShrink: false)
             }
-            // Show cached screenshots first, then start live refresh (the first round runs after the panel's
-            // appearance animation, so the freeze frame captures the panel shadow in its final state).
-            self.restartLiveRefresh(immediately: true)
         }
     }
 
     /// `reason` is logged (diagnosing an unexpected close on a real Mac needs it).
     func close(animated: Bool = true, reason: StaticString) {
         guard isOpen else { return }
-        let shown = shownAt.map { "shown for \(LiveRefreshStats.Timing.ms(.now - $0))" } ?? "not shown yet"
+        let shown = shownAt.map { "shown for \(Self.milliseconds(.now - $0))" } ?? "not shown yet"
         FrostLog.frostBar.notice("""
             Icon Bar closed (\(String(describing: reason), privacy: .public)); panel \(shown, privacy: .public)
             """)
@@ -314,10 +260,6 @@ final class FrostBarController {
         shownAt = nil
         returnAnchorMaxX = nil
         openTask?.cancel()
-        stopLiveRefresh()
-        // Live refresh held back disk cache writes of changing icons (at most one per item per minute): write the
-        // newest captures now.
-        app.capturer.flushDiskCache()
         removeMonitors()
         if isPollingPermissions {
             isPollingPermissions = false
@@ -341,14 +283,9 @@ final class FrostBarController {
         }
     }
 
-    /// Refreshes permissions, collapses the menu bar (if not collapsed), then rescans.
-    private func prepareLayout() async {
+    /// Refreshes permissions, then rescans.
+    private func prepareLayout() {
         app.permissions.refresh()
-        let sections = app.sections
-        if sections.state != .collapsed, !sections.isEditing, !app.mover.isBusy {
-            sections.setState(.collapsed)
-            await sections.waitForSettle()
-        }
         app.scanner.rescan()
     }
 
@@ -370,11 +307,10 @@ final class FrostBarController {
         if let requested = openRequestedAt {
             let key = panel.isKeyWindow ? "key" : "not key"
             FrostLog.frostBar.notice("""
-                Icon Bar presented \(LiveRefreshStats.Timing.ms(.now - requested), privacy: .public) after the \
+                Icon Bar presented \(Self.milliseconds(.now - requested), privacy: .public) after the \
                 click (\(key, privacy: .public))
                 """)
         }
-        presentedAt = .now
         installMonitors()
         presentation += 1
         trackContentSize(presentation)
@@ -384,8 +320,6 @@ final class FrostBarController {
             #if DEBUG
             FrameProbe.note("animate")
             #endif
-            // The first live refresh round waits for the animation measured from here, when it really starts.
-            self.presentedAt = .now
             withAnimation(.easeOut(duration: 0.18)) { self.model.isPresented = true }
         }
     }
@@ -609,5 +543,41 @@ final class FrostBarController {
 
     private func removeMonitors() {
         monitors.removeAll()
+    }
+
+    // MARK: - Shown items
+
+    /// Items the panel shows: the Hidden section (plus the Always Hidden section with ⌥).
+    private var requestedItems: [MenuBarItem] {
+        let layout = model.layout
+        return layout[.hidden, default: []] + (model.showAlwaysHidden ? layout[.alwaysHidden, default: []] : [])
+    }
+
+    /// The Frost icon's frame on each display (AppKit coordinates): the real window (on the active menu bar) plus
+    /// replicas on other displays.
+    private var frostIconFrames: [CGRect] {
+        let replicas = app.scanner.replicaIconFrames.values.map(ScreenCoordinates.appKitRect(fromCG:))
+        return (app.sections.iconWindow.map { [$0.frame] } ?? []) + replicas
+    }
+
+    /// Reads the menu bar again (the Refresh button of an unreadable menu bar).
+    private func refresh() {
+        guard refreshTask == nil else { return }
+        model.isRefreshing = true
+        refreshTask = Task { [weak self] in
+            guard let self else { return }
+            self.app.permissions.refresh()
+            await self.app.scanner.refreshOwnership()
+            // Let the refresh animation complete at least one full turn.
+            try? await Task.sleep(for: .milliseconds(500))
+            self.model.isRefreshing = false
+            self.refreshTask = nil
+        }
+    }
+
+    /// For log lines.
+    private static func milliseconds(_ duration: Duration) -> String {
+        let (seconds, attoseconds) = duration.components
+        return String(format: "%.0f ms", Double(seconds) * 1000 + Double(attoseconds) / 1e15)
     }
 }

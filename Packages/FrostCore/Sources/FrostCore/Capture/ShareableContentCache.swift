@@ -1,8 +1,8 @@
 import CoreGraphics
 import ScreenCaptureKit
 
-/// Reuses `SCShareableContent` (including off-screen windows): each fetch takes about 20–30 ms, and Frost Bar's live
-/// refresh needs it twice per second (the freeze frame's displays, the strip capture's windows).
+/// Reuses `SCShareableContent` (including off-screen windows): each fetch takes about 20–30 ms, and the layout
+/// editor captures every few seconds.
 ///
 /// The cache is refetched when: a needed window is not in the cache (a new menu bar item), the set of displays
 /// changes, or it is older than `maxAge`. Status item windows don't change while an app is running, so the cache is

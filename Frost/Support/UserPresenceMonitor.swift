@@ -3,7 +3,7 @@ import FrostCore
 import Observation
 
 /// Tracks whether the user is at the Mac (`UserPresence`): display sleep, screen lock, fast user switching and system
-/// sleep. Posts `didChangeNotification` when `isAway` flips; the Frost Bar closes (stopping its live refresh) and the
+/// sleep. Posts `didChangeNotification` when `isAway` flips; the Frost Bar closes and the
 /// layout editor pauses while away.
 @Observable
 @MainActor
