@@ -163,7 +163,9 @@ final class NewItemPlacer {
         // icons in a revealed bar (`keepArrangedSections`).
         let layout = SectionAssigner.layout(of: scanner.items, controls: controls)
         guard !layout.isEmpty else { return }
-        store.migrateIdentities(scanner.items)
+        // Migration takes an identity that is missing from the bar for an outdated one. On macOS 27 it can belong to a
+        // hidden icon, whose section would go to another icon of its app.
+        if canMoveItems { store.migrateIdentities(scanner.items) }
         guard canMoveItems else {
             store.seedArrangedBaseline(scanner.items)
             if !store.keeper.pendingReturns.isEmpty {
@@ -298,6 +300,11 @@ final class NewItemPlacer {
     private var arrangedCandidates: Set<CGWindowID> = []
     private var arrangedCandidatesSince: ContinuousClock.Instant = .now
     private static let arrangedSettle: Duration = .milliseconds(1500)
+    /// How often each icon's move was put off because its entry in the order table wasn't known. Each try reveals the
+    /// bar once, so there are few.
+    private var entryRetries: [CGWindowID: Int] = [:]
+    private static let maxEntryRetries = 2
+    private static let entrySettle: Duration = .seconds(12)
 
     /// macOS 27: when icons the user arranged appear (an app relaunched, or Frost itself launched), reveals the bar
     /// once, reads which band each one is in and moves the ones the system put elsewhere back
@@ -318,8 +325,9 @@ final class NewItemPlacer {
             arrangedCandidatesSince = .now
         }
         let waited = ContinuousClock.now - arrangedCandidatesSince
-        if waited < Self.arrangedSettle {
-            schedule(after: Self.arrangedSettle - waited)
+        let settle = ids.contains { entryRetries[$0] != nil } ? Self.entrySettle : Self.arrangedSettle
+        if waited < settle {
+            schedule(after: settle - waited)
             return
         }
         guard sections.hasPlacedOwnItems, sections.state == .collapsed, !mover.isBusy, !mover.isShuttingDown,
@@ -424,7 +432,7 @@ final class NewItemPlacer {
             let destination = ArrangedSectionKeeper.destination(for: restore.to, items: scanner.items, bands: bands,
                                                                 dividers: dividers, excluding: remaining)
             do {
-                try await mover.move(item.windowID, to: destination, yieldingToMenus: true)
+                try await mover.move(item.windowID, to: destination, yieldingToMenus: true, waitingForEntry: false)
                 if restore.isNew {
                     recordNewIcon(item, in: restore.to, reason: """
                         moved out of \(restore.from?.rawValue ?? "between a divider and its pair") \
@@ -446,6 +454,12 @@ final class NewItemPlacer {
             } catch is CancellationError {
                 arrangedChecked.remove(item.windowID)
                 break
+            } catch ItemMoveError.entryUnknown where entryRetries[item.windowID, default: 0] < Self.maxEntryRetries {
+                // macOS hasn't written the new icon's place yet: look again once it has.
+                entryRetries[item.windowID, default: 0] += 1
+                arrangedCandidatesSince = .now
+                arrangedChecked.remove(item.windowID)
+                FrostLog.newItems.notice("an icon that appeared has no known entry yet; trying again later")
             } catch {
                 FrostLog.newItems.error("""
                     failed to move \(item.bundleID ?? "?", privacy: .public) back to \

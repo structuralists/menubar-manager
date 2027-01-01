@@ -347,6 +347,17 @@
         }
       }
     },
+    "Couldn’t identify “%@” in the menu bar, so nothing was moved." : {
+      "comment" : "Layout editor error toast when Frost can't tell which menu bar icon to move; the argument is the icon's name",
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法在菜单栏中识别「%@」，因此未移动任何图标。"
+          }
+        }
+      }
+    },
     "Couldn’t move “%@”. Try again." : {
       "comment" : "Layout editor error toast when moving a menu bar icon fails; the argument is the icon's name",
       "localizations" : {

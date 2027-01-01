@@ -72,6 +72,12 @@ public final class MenuBarItemScanner {
     /// tell Frost where its own icon and dividers are). Injected by the app layer.
     @ObservationIgnored public var ownItems: () -> [AXMenuBarInventory.OwnItem] = { [] }
 
+    /// What the order table says about icons without names. Injected by the app layer.
+    @ObservationIgnored public var orderTableKeys: () -> OrderTableKeys? = { nil }
+
+    /// Whether every icon the bar has is drawn, so that one missing from a read is gone. Injected by the app layer.
+    @ObservationIgnored public var isEverythingDrawn: () -> Bool = { false }
+
     /// Called after every Accessibility read, whether or not `items` changed.
     @ObservationIgnored public var didRead: () -> Void = {}
 
@@ -250,7 +256,7 @@ public final class MenuBarItemScanner {
     }
 
     private func performAccessibilityRead() async {
-        let axItems = await AXExtrasReader.readAllInBackground()
+        let axItems = await AXExtrasReader.readAllInBackground(isComplete: isEverythingDrawn(), order: orderTableKeys())
         let displays = Self.currentDisplays()
         let iconFrame = controlFrames()?.icon
         let display = iconFrame.flatMap { frame in

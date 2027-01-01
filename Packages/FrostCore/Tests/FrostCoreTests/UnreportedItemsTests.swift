@@ -12,7 +12,8 @@ struct UnreportedItemsTests {
     }
 
     @Test func listsAHiddenIconTheBarDoesNotReport() throws {
-        let found = UnreportedItems().items(sections: [star: .hidden], reported: [], running: [star.bundleID: 100])
+        var unreported = UnreportedItems()
+        let found = unreported.items(sections: [star: .hidden], reported: [], running: [star.bundleID: 100])
         let only = try #require(found.first)
         #expect(found.count == 1)
         #expect(only.identity == star)
@@ -38,10 +39,20 @@ struct UnreportedItemsTests {
     }
 
     @Test func leavesOutReportedVisibleAndQuit() {
-        let unreported = UnreportedItems(), running = [star.bundleID: pid_t(100)]
+        var unreported = UnreportedItems()
+        let running = [star.bundleID: pid_t(100)]
         #expect(unreported.items(sections: [star: .hidden], reported: [item()], running: running).isEmpty)
         #expect(unreported.items(sections: [star: .visible], reported: [], running: running).isEmpty)
         #expect(unreported.items(sections: [star: .hidden], reported: [], running: [:]).isEmpty)
+    }
+
+    @Test func leavesOutAnIconThatStaysMissingWhileEverythingIsDrawn() {
+        var unreported = UnreportedItems()
+        let running = [star.bundleID: pid_t(100)]
+        #expect(unreported.items(sections: [star: .hidden], reported: [], running: running, isEverythingDrawn: true).isEmpty)
+        #expect(unreported.items(sections: [star: .hidden], reported: [], running: running).isEmpty)
+        unreported.observe([item()])
+        #expect(unreported.items(sections: [star: .hidden], reported: [], running: running).count == 1)
     }
 
     @Test func readsTheTextOutOfAKey() {

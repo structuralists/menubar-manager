@@ -131,6 +131,19 @@ public enum ItemIdentityKey {
         return result == key ? nil : result
     }
 
+    /// A key that ends in a number given by the order of the app's icons, without that number (`idx:`, `desc:Weather#`);
+    /// nil for a key that doesn't depend on the other icons.
+    static func numberedBase(of key: String) -> String? {
+        if key.hasPrefix("idx:") { return "idx:" }
+        var escaping = false
+        for (index, character) in zip(key.indices, key) {
+            if escaping { escaping = false } else if character == "\\" { escaping = true } else if character == "#" {
+                return String(key[...index])
+            }
+        }
+        return nil
+    }
+
     /// The text a `desc:` / `help:` key was made from, without the occurrence suffix; nil for other keys. Numbers in it
     /// are placeholders.
     public static func text(of key: String) -> String? {
