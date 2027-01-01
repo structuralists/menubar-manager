@@ -13,16 +13,16 @@ For each item, record: environment (model / displays / macOS version) and result
 ## 0. Preparation
 
 - [ ] `./scripts/create-signing-cert.sh && make build` succeeds; `make test-core` passes.
-- [ ] Reset the first-launch state: `defaults delete dev.frost.Frost` (clears preferences, `hasCompletedOnboarding` and
+- [ ] Reset the first-launch state: `defaults delete dev.lubelski.menubar-manager` (clears preferences, `hasCompletedOnboarding` and
   the seeded `NSStatusItem Preferred Position` values).
 - [ ] Remove Frost's Accessibility and Screen Recording grants in System Settings → Privacy & Security (or
-  `tccutil reset Accessibility dev.frost.Frost`, `tccutil reset ScreenCapture dev.frost.Frost`). Removing a row with
+  `tccutil reset Accessibility dev.lubelski.menubar-manager`, `tccutil reset ScreenCapture dev.lubelski.menubar-manager`). Removing a row with
   "−" asks for the admin password ("Modify Settings"); the running Frost keeps reporting the permission it had until
   it is relaunched (macOS decides ad hoc trust once per process), so relaunch it before checking what the app shows.
   Frost re-adds itself to the Accessibility list (switch off) as soon as it uses the AX API again after the relaunch.
-- [ ] Logs: every "log `…`" below is checked in the unified log (Frost uses `os.Logger`, subsystem `dev.frost.Frost`;
+- [ ] Logs: every "log `…`" below is checked in the unified log (Frost uses `os.Logger`, subsystem `dev.lubelski.menubar-manager`;
   it no longer uses `NSLog`, because stderr is `/dev/null` when launchd starts it):
-  `/usr/bin/log stream --info --style compact --predicate 'subsystem == "dev.frost.Frost"'`, or afterwards
+  `/usr/bin/log stream --info --style compact --predicate 'subsystem == "dev.lubelski.menubar-manager"'`, or afterwards
   `/usr/bin/log show --last 10m --info …` (in zsh a bare `log` is a builtin). At least one line should appear after launch (e.g.
   `managing the menu bar of display …`).
 
@@ -37,7 +37,7 @@ For each item, record: environment (model / displays / macOS version) and result
 - [ ] The onboarding window is exactly as tall as its content: the footer buttons are never cut off (also on macOS 27's
   taller fonts and in Simplified Chinese), and when a notice appears or goes (granting, the relaunch note) the window
   grows or shrinks with a short animation while its top edge stays put.
-- [ ] Click the **Grant Access** button on the Accessibility card (first time, `defaults delete dev.frost.Frost` and no
+- [ ] Click the **Grant Access** button on the Accessibility card (first time, `defaults delete dev.lubelski.menubar-manager` and no
   TCC row): only the system prompt appears, nothing opens behind it; its "Open System Settings" button opens Privacy &
   Security → Accessibility with Frost listed. Once the switch is on, no stray prompt remains, also after a relaunch.
   A second click shows the prompt again (Accessibility prompts on every call). After turning
@@ -241,7 +241,7 @@ For each item, record: environment (model / displays / macOS version) and result
   recording the panel's top edge and right edge stay put in every frame (it grows and shrinks downward / leftward
   only).
 - [ ] **No visible expansion in the menu bar (user report: "the hidden items expand, then disappear")**: delete the
-  image cache (`rm -rf ~/Library/Caches/dev.frost.Frost/items`), relaunch Frost and click the snowflake: the menu bar
+  image cache (`rm -rf ~/Library/Caches/dev.lubelski.menubar-manager/items`), relaunch Frost and click the snowflake: the menu bar
   always looks collapsed (hidden items never appear in it), and after about 0.3 s the app icons in the panel are
   replaced by real captures in place: each placeholder tile already has the item's width, so the panel neither resizes
   nor reflows when the captures arrive. The freeze frame covers only the menu bar **to the left of** the snowflake (the
@@ -287,7 +287,7 @@ For each item, record: environment (model / displays / macOS version) and result
   same pace. If none of the panel's items fit, it stops expanding (`paused: nothingToCapture`) until the set / order of
   menu bar items or the display configuration changes, or the refresh button is clicked.
 - [ ] **Background capture of items behind the notch** (same setup, image cache deleted:
-  `rm -rf ~/Library/Caches/dev.frost.Frost/items`, then relaunch): open the Frost Bar once (log `N item(s) behind the
+  `rm -rf ~/Library/Caches/dev.lubelski.menubar-manager/items`, then relaunch): open the Frost Bar once (log `N item(s) behind the
   notch`), close it, park the pointer on the desktop and wait: about every 3 s one of them is captured (log
   `background capture of item <id> (missing): captured, back in its exact slot; … total ~0.6–1.3 s`), never in the first
   20 s after launch. Reopen the Frost Bar: those tiles now show real images instead of app icons, also after a
@@ -312,7 +312,7 @@ For each item, record: environment (model / displays / macOS version) and result
   to 0 after closing.
 - [ ] The image cache stays fresh: after expanding the Hidden section in In Menu Bar mode, opening the layout editor,
   or clicking an item through the Frost Bar, the corresponding cache file
-  (`~/Library/Caches/dev.frost.Frost/items/*.png`) is updated.
+  (`~/Library/Caches/dev.lubelski.menubar-manager/items/*.png`) is updated.
 - [ ] **Contrast (the user-reported case)**: dark menu bar (dark wallpaper or Dark Mode, capturing white glyphs) with
   a white window (TextEdit) right below the panel: when the glass gets lighter, monochrome glyphs turn dark and stay
   legible; check a light menu bar / Dark Mode as well. Color icons are shown as-is; only color icons whose outline is
@@ -447,7 +447,7 @@ how the freeze frame and click forwarding behave on the external display.
 
 Preparation: connect the external display, note the arrangement and each display's resolution in System Settings →
 Displays → Arrange; leave "Displays have separate Spaces" at its default (on). Logs:
-`/usr/bin/log stream --info --predicate 'subsystem == "dev.frost.Frost"' --style compact | grep -E 'managing|icon moved|could not be told|captured|replica'`.
+`/usr/bin/log stream --info --predicate 'subsystem == "dev.lubelski.menubar-manager"' --style compact | grep -E 'managing|icon moved|could not be told|captured|replica'`.
 Window list (read-only): `swift scripts/vm/dump-status-windows.swift --all` (columns: y, then x, width, height,
 on-screen, windowID, title; real windows are titled with their autosave name, replicas with a bundle ID or nothing).
 
@@ -521,7 +521,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
   doesn't expand. Force-quit Frost while it is recapturing (freeze frame showing): the freeze window disappears with
   the process and the menu bar returns to normal (collapsed after relaunch).
 - [ ] **Disk cache writes are throttled**: with a changing item (a clock with seconds) in Hidden and the Frost Bar open
-  for 2 minutes, its PNG in `~/Library/Caches/dev.frost.Frost/items/` is rewritten at most about once a minute
+  for 2 minutes, its PNG in `~/Library/Caches/dev.lubelski.menubar-manager/items/` is rewritten at most about once a minute
   (`ls -lT`); after closing the panel the file holds the newest capture (and again after quitting).
 - [ ] Launch at login: turn on **Launch at login**, log out and back in: Frost starts automatically with the layout
   kept; after turning it off, it no longer starts automatically.
@@ -560,7 +560,7 @@ Evidence goes under `build/vm-shots/no-screen-recording/`.
 - [ ] Upgrading from a version that keyed items by window title (`itemSections.v1` / `knownItemIdentities`): on the
   first launch with Screen Recording, log `moved N remembered section(s) to the items' current identities`, and
   `itemSections.v2` / `knownItemIdentities.v2` / `itemTitles.v1` are written; cached images in
-  `~/Library/Caches/dev.frost.Frost/items/` are moved to the new keys (their metadata gets a `key`). Without Screen
+  `~/Library/Caches/dev.lubelski.menubar-manager/items/` are moved to the new keys (their metadata gets a `key`). Without Screen
   Recording, an app's only icon still takes over its remembered section; apps with several icons wait for titles and
   aren't treated as new meanwhile.
 - [ ] Grant Screen Recording and relaunch: real images replace the app icons and the hint is gone.
@@ -572,28 +572,28 @@ Verify in the VM with two release builds that have different version numbers (`s
 local update feed, see "Testing an update in the VM" in `docs/releasing.md`.
 
 - [ ] **Automatically check for updates** in Settings → About is on by default; after turning it off,
-  `defaults read dev.frost.Frost SUEnableAutomaticChecks` is 0, and it is still off after a relaunch.
+  `defaults read dev.lubelski.menubar-manager SUEnableAutomaticChecks` is 0, and it is still off after a relaunch.
 - [ ] Right-click the snowflake → "Check for Updates…" (or **Check for Updates…** on the About tab): when already up
   to date, Sparkle says so; while a check is in progress, the menu item and the button are disabled. From the
   snowflake menu, Settings opens on About first (its "Last checked" row in view) with Sparkle's window above it;
   "Update Available…" only brings the update window back.
-- [ ] **Errors**: with an unreachable feed (`defaults write dev.frost.Frost SUFeedURL http://127.0.0.1:9/appcast.xml`),
+- [ ] **Errors**: with an unreachable feed (`defaults write dev.lubelski.menubar-manager SUFeedURL http://127.0.0.1:9/appcast.xml`),
   "Check for Updates…" shows Sparkle's "Update Error!" alert in front; clicking the snowflake while it is up brings it
   to the front (log `Frost icon clicked while a Sparkle alert is up`) instead of doing nothing. A scheduled check with
   the same feed (`SULastCheckTime` older than the interval, then relaunch) fails silently: no alert. Reset with
-  `defaults delete dev.frost.Frost SUFeedURL`.
+  `defaults delete dev.lubelski.menubar-manager SUFeedURL`.
 - [ ] When a new version is available, the update window appears (release notes come from CHANGELOG.md); install the
   update → download, verification, and after "Install and Relaunch" Frost relaunches with the new version (version
   number on the About tab), **Accessibility and Screen Recording grants are still valid**, and the layout is kept.
 - [ ] **Gentle reminder** (scheduled check while Frost is not in front): with a newer version on the local feed,
-  `defaults write dev.frost.Frost SUScheduledCheckInterval -int 3600` and
-  `defaults write dev.frost.Frost SULastCheckTime -date "$(date -u -v-55M '+%Y-%m-%d %H:%M:%S +0000')"`, launch Frost
+  `defaults write dev.lubelski.menubar-manager SUScheduledCheckInterval -int 3600` and
+  `defaults write dev.lubelski.menubar-manager SULastCheckTime -date "$(date -u -v-55M '+%Y-%m-%d %H:%M:%S +0000')"`, launch Frost
   and keep using the VM (an idle Mac makes Sparkle show the update in focus instead) until the check runs about
   5 minutes later: no window is pushed to the front; a small accent-colored dot appears on the snowflake (log
   `update … available (scheduled check); showing a reminder`), and its right-click menu shows "Update Available…"
   instead of "Check for Updates…" (localized in Simplified Chinese too). Choosing it brings the update window to the
   front; after dismissing ("Remind Me Later" / "Skip This Version") or installing, the dot and the menu item go away.
-  Reset with `defaults delete dev.frost.Frost SUScheduledCheckInterval`.
+  Reset with `defaults delete dev.lubelski.menubar-manager SUScheduledCheckInterval`.
 - [ ] The updated app has no quarantine attribute (`xattr -p com.apple.quarantine /Applications/Frost.app` reports an
   error), and no Gatekeeper prompt appears at launch.
 
@@ -665,7 +665,7 @@ not 26 or 27 until it has been measured). Exercise it in the macOS 26 VM with
 - [ ] Settings → About shows the same notice above Updates and no Permissions section; Layout shows the notice instead
   of the editor; Behavior's Menu Bar controls are disabled with the explanation as their footer, while Launch at login
   still works.
-- [ ] First launch (`defaults delete dev.frost.Frost`): no onboarding window; `hasCompletedOnboarding` stays unset, so
+- [ ] First launch (`defaults delete dev.lubelski.menubar-manager`): no onboarding window; `hasCompletedOnboarding` stays unset, so
   a release that supports this macOS still runs onboarding.
 - [ ] Check for Updates… (menu and About) works, and so do automatic checks.
 - [ ] Upgrade: install the previous release first, launch it so it creates its separators, quit, then install this

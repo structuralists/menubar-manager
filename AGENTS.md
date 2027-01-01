@@ -1,41 +1,43 @@
 # AGENTS.md
 
-Instructions for AI coding agents working in this repository. User documentation is in `README.md`.
+Instructions for agents working in this repository. What the app is for a person is in `README.md`.
 
 ## Project
 
-Frost: a macOS menu bar manager (similar to [Ice](https://github.com/jordanbaird/Ice)) that hides menu bar items and
-shows the hidden ones in a glass panel below the menu bar (the Frost Bar).
+Menubar Manager, a macOS menu bar manager that hides icons and shows them in a bar under the menu bar. It is a fork of
+[Frost](https://github.com/frostbar/frost) 0.4.9 and does not follow it: never open a pull request, an issue or a
+comment there. In a fresh clone run `gh repo set-default structuralists/menubar-manager`.
 
-- Supports **macOS 26** (Liquid Glass) and **macOS 27**, on two backends behind the same UI
-  (`MenuBarBackend`: `.windowList` on 26, `.accessibility` on 27). No compatibility with older systems, and later
-  versions run in a notice-only mode until they are measured (see "Key facts", supported OS gate).
-- Stack: Swift 6.4 (Swift 6 language mode, `SWIFT_STRICT_CONCURRENCY: complete`), Xcode 27, SwiftUI + AppKit,
-  XcodeGen, Sparkle 2 (SPM, automatic updates).
-- Not sandboxed, distributed directly. Basic hiding and showing needs no permissions; the Frost Bar, the layout editor
-  and every move need only Accessibility (`PermissionCapabilities`); Screen Recording is optional and only adds real
-  icon images (captures, the disk cache, live refresh). Never gate a feature on "all permissions granted".
+- macOS 27 only. Code for macOS 26 is still here and is to be removed.
+- Frost is under the MIT license: keep `LICENSE` and its copyright line. Ice and Thaw are GPL: do not copy their code.
+- **Names.** The app's own name, identifier (`dev.lubelski.menubar-manager`) and texts are its own. The code still has
+  Frost's names: the `Frost/` folder, the `FrostCore` module, types such as `FrostBarController`, and "Frost" and
+  "Frost Bar" in comments and in this file, which mean this app and its Icon Bar.
 
 ## Common commands
 
 ```bash
-./scripts/create-signing-cert.sh   # once: create the local signing identity "Frost Local Signing"
-make test-core                     # FrostCore unit tests (Swift Testing)
-make build                         # xcodegen generates the project + xcodebuild (Debug, arm64)
-make ci-build                      # unsigned universal Release build, the same command CI runs
-make lint                          # Swift source lint checks of CI's Lint job (lazy sequence chains)
-make vm-deploy && make vm-run      # deploy and run in the test VM (see below)
-make vm-upgrade-test               # previous release's real data, then this build over it (VM); required for releases
-scripts/release/release.sh 0.2.0   # package a release locally (DMG + appcast) without publishing; see docs/releasing.md
+swift build && swift test    # before finishing any change, without new warnings
+scripts/lint/lazy-chains.sh  # lint
+scripts/bundle.sh            # build/menubar-manager.app, launches nothing
+scripts/render-icon.sh       # after changing AppIconDrawing.swift
+scripts/release.sh 0.1.0 --dry-run   # the release files into build/release, publishes nothing
 ```
 
-`Frost.xcodeproj` is generated from `project.yml` and is gitignored: change project settings in `project.yml`. The one
-exception is the SwiftPM pin file `Frost.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`, which
-XcodeGen preserves and which is committed (Sparkle is pinned with `exactVersion`; `make ci-build` and releases only use
-the committed pins). When changing a package version, commit the updated `Package.resolved` from `make build`.
+`swift run` starts a program without its bundle, texts and icon: run the app from `scripts/bundle.sh`.
 
-Before finishing any change, `make test-core` and `make build` must both pass without new warnings, and so must
-`make lint`.
+## Releases
+
+A program on the owner's Mac watches `main` and ships what is merged: it runs the checks, then `scripts/release.sh`.
+Never make a release, a tag or a version bump by hand. The version comes from the latest tag and the build number from
+the commit count.
+
+- Only a release build updates itself. `release.sh` passes the feed address and the public key to `bundle.sh`; a build
+  without them has no updater (`AppUpdates`, `UpdateController`).
+- All of the organization's Mac apps share the key pair behind `scripts/sparkle-public-key.txt`. Do not change it:
+  installed copies could no longer update.
+- A change to the build, the release scripts, the updater, the dependencies or the permissions is read by a second
+  agent before it is merged.
 
 ## Layout
 
@@ -54,27 +56,21 @@ Before finishing any change, `make test-core` and `make build` must both pass wi
   `FrameProbe`), `App/` (`AppModel` wires the components and navigation callbacks together).
   `Resources/Localizable.xcstrings`: the String Catalog (English base, zh-Hans).
 - `Tools/FakeItems/`: a fake third-party menu bar app for testing (VM testing only).
-- `scripts/vm/`: VM testing scripts. `scripts/release/`: release scripts (`config.sh` is the single release
-  configuration). `scripts/lint/`: lint checks run by CI and `make lint`. `Spikes/`: early proof-of-concept
-  programs, not part of the build.
-- `docs/macos-behavior.md`: measured macOS 26 menu bar behavior, and how macOS 27 differs (read it before changing
-  low-level code).
-- `docs/manual-test-checklist.md` (including "Known limitations"), `docs/testing-vm.md` (including "Verification
-  techniques"), `docs/releasing.md` (releases, signing and keys), `docs/ux-journeys.md` (end-to-end user journeys,
-  walked from a clean state).
+- `scripts/`: building, releasing and the icon. `scripts/lint/`: lint checks run by CI. `Spikes/`: early
+  proof-of-concept programs, not part of the build.
+- `scripts/vm/` and `docs/testing-vm.md`: Frost's tools for testing in a virtual machine. They expect Frost's name,
+  Makefile and release scripts and do not work now. Kept until someone decides what is worth taking over.
+- `docs/macos-behavior.md`: measured menu bar behavior of macOS 26, and how macOS 27 differs. Read it before changing
+  low-level code.
+- `docs/manual-test-checklist.md` and `docs/ux-journeys.md`: Frost's checks by hand, still in Frost's names.
 
 ## Hard rules
 
-1. **No GUI testing on the user's real desktop**: do not launch Frost.app on the host, create status items,
-   synthesize mouse/keyboard events, move the cursor or capture the host screen. The menu bar is shared by the whole
-   login session, and any such test disturbs the user. On the host, only `make test-core`, `make build`, unit tests
-   and **offscreen** rendering (no visible windows) are allowed.
-2. **All real GUI verification happens in the tart VM `frost-test`**, see `docs/testing-vm.md`:
-   `make vm-up / vm-deploy / vm-run / vm-shot / vm-logs / vm-down`. `scripts/vm/vm-vnc.sh` sends input to the VM
-   only (in VNC, `alt` = ⌘ and `meta` = ⌥; drags in the editor need the in-guest `guest-drag` tool). The VM has no
-   notch. tart gives a macOS guest only one display; the second one is an in-guest virtual display
-   (`scripts/vm/guest-virtual-display.m`, which exists as long as its process runs). It is not visible in the VNC
-   framebuffer; capture it with `screencapture -D 2` inside the guest.
+1. **Never try the app on a person's own desktop.** It moves real icons and the pointer. Run it in a virtual machine or
+   on a Mac kept for tests, and keep a copy of the menu bar's settings first. Anywhere else, only builds, unit tests and
+   offscreen rendering.
+2. **Nothing private in this public repository**: no names, hosts, paths, accounts or credentials, in code, commits,
+   issues or pull requests.
 3. **Safety constraints for synthesized events**: on macOS 26, when moving items, the mouse-down must physically land
    on the center of Frost's own item and is routed to the target item by window ID through event field `0x33`. Never
    post a ⌘ mouse-down at the position of a third-party item. Hide the pointer while synthesized events move it
@@ -88,12 +84,7 @@ Before finishing any change, `make test-core` and `make build` must both pass wi
    were verified, with the pointer concealed and restored, and with success claimed only from the order the bar
    reports afterwards — never from a delay. Nothing about the macOS 26 path is relaxed by this.
 4. Do not call `NSStatusBar.removeStatusItem` on quit: it deletes the item's saved Preferred Position.
-5. **Never commit private keys or certificates** (the Sparkle EdDSA private key, the .p12 of "Frost Local
-   Signing"). Do not casually change the release signing identity or `SUPublicEDKey`; see `docs/releasing.md` for
-   why.
-6. Docs, comments and test data must not contain personal environment details (real app names, host names,
-   accounts, absolute paths, etc.); use neutral descriptions ("a third-party menu app"). Commits to the public
-   repository use the GitHub noreply address as author (`COMMIT_AUTHOR_*` in `scripts/release/config.sh`).
+5. **Never commit private keys or certificates.**
 
 ## Key facts (pitfalls we hit)
 
@@ -107,7 +98,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   positions stay), no scanner, Frost Bar, new-item placement, captures, freeze frames or layout editing, and no
   onboarding; the snowflake's menu and Settings show the notice, and Sparkle keeps working so a supporting release can
   arrive. Anything new that touches the menu bar must stay behind this gate. Test it on macOS 26 with
-  `FROST_TEST_UNSUPPORTED_OS=1`, and on macOS 27 in the `frost-test-27` VM (`testing-vm.md`, "macOS 27 VM").
+  `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1`, and on macOS 27 in the `frost-test-27` VM (`testing-vm.md`, "macOS 27 VM").
 - The owner of every status item window is Control Center; the real owner must be matched through AX
   (`kAXExtrasMenuBarAttribute`) by midX (4 pt tolerance).
 
@@ -134,7 +125,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
 - A separator with `length = 10_000` is clamped to a 5016 pt wide window, which is enough to push the items on its
   left off screen; `length = 0` still leaves 16 pt of blank space (narrowed to 1 pt with a constraint trick).
 - Windows off screen (pushed out, under the notch) cannot be captured (ScreenCaptureKit −3811), so only items with
-  `isOnScreen` are captured and cached (memory + disk `~/Library/Caches/dev.frost.Frost/items/`). While the Frost
+  `isOnScreen` are captured and cached (memory + disk `~/Library/Caches/dev.lubelski.menubar-manager/items/`). While the Frost
   Bar is open, a "live refresh" runs once per second (`LiveRefreshPolicy`: cadence and pause rules). The temporary
   expansion must happen under a freeze frame (`MenuBarFreezeFrame`, layer 26, click-through, covering only the area
   **left** of Frost's item); if the freeze frame fails, don't expand, and remove the freeze frame only after the
@@ -220,7 +211,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   mouse-down / mouse-up first show up in Frost's **global** monitor (they belong to another window), and after
   switching displays the system does **not always** redeliver the click to the button (on a real Mac both left and
   right clicks can be lost; in the VM left clicks are redelivered, right clicks are not): `ReplicaClickDetector`
-  recognizes and replays them, deduplicated by event timestamp. In the VM, `FROST_TEST_DROP_REPLICA_CLICKS=1`
+  recognizes and replays them, deduplicated by event timestamp. In the VM, `MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS=1`
   simulates lost left clicks too.
 - Permission requests (`PermissionsService`, `PermissionRequest`): showing the system prompt and opening the Settings
   pane together leaves the prompt behind System Settings, where it resurfaces after the grant, so never both.
@@ -312,12 +303,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   Settings, the Frost Bar, the snowflake menu, updates), walk the affected journeys in `docs/ux-journeys.md` in the VM
   from a clean state, granting permissions through the real System Settings switches. Look for friction (extra
   clicks, lost windows, lingering prompts, stale state, dead ends), not only failures. New flows get a journey.
-- **Keep the README in step with the UI**: after changing how a window looks or what it shows (Settings, the Frost
-  Bar, onboarding, the snowflake menu), check `README.md`: the screenshots in `docs/images/` (retake them in the VM:
-  Light Mode, a colorful wallpaper, the window only, neutral test item names), the wording that names tabs, buttons
-  or flows (e.g. "Settings → About", what Grant Access does), and the Features / Permissions / Updates sections.
-  Update them in the same change.
-
+- **Keep the README in step with the UI.**
 - Pure logic goes into FrostCore, tests first (TDD); keep the system-call parts thin.
 - **Migrations of persisted data are tested through the real launch path with previous-release data**: anything an
   earlier release stored (UserDefaults keys and formats, the image disk cache) gets a test that seeds real storage (a
@@ -330,19 +316,18 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
 - **No lazy sequence chains with closures**: `.lazy` followed by `map` / `compactMap` / `filter` / `flatMap` runs its
   closures each time an element is accessed, so a closure may run more than once for one element (`first` on a lazy
   `compactMap` runs it twice for the element it returns); with side effects that is a bug (the 0.3.1 crash). Use a
-  loop, an eager chain or a closure-free lazy view (`joined()`). `scripts/lint/lazy-chains.sh` (CI, `make lint`)
+  loop, an eager chain or a closure-free lazy view (`joined()`). `scripts/lint/lazy-chains.sh` (CI)
   enforces it; a deliberate lazy chain with pure closures carries `// lint: lazy-ok (<reason>)` on its `.lazy` line.
-- Log with `FrostLog.<category>` (`os.Logger`, subsystem `dev.frost.Frost`), not `NSLog` (on a real Mac Frost is
+- Log with `FrostLog.<category>` (`os.Logger`, subsystem `dev.lubelski.menubar-manager`), not `NSLog` (on a real Mac Frost is
   launched by launchd with stderr = `/dev/null`, so `NSLog` output is lost). To view:
-  `/usr/bin/log show --last 10m --info --style compact --predicate 'subsystem == "dev.frost.Frost"'` (in the VM:
-  `make vm-logs`). In zsh `log` is a builtin, so a bare `log show` fails silently; always use `/usr/bin/log`. Use
+  `/usr/bin/log show --last 10m --info --style compact --predicate 'subsystem == "dev.lubelski.menubar-manager"'`. In zsh `log` is a builtin, so a bare `log show` fails silently; always use `/usr/bin/log`. Use
   `privacy: .public` for window IDs, timings, bundle IDs and errors; use `.private` for values that may be user
   content, such as menu bar item titles / AX descriptions.
 - FrostCore public types need `public` + an explicit `public init`; mark value types `Sendable`. UI/state classes
   use `@MainActor @Observable`.
 - Coordinates: CG / AX / CGEvent always use the global top-left origin; convert to AppKit's bottom-left origin only
   when placing an NSWindow (and from it for NSEvent locations); convert with `ScreenCoordinates`.
-- Test hooks (`FROST_TEST_*` environment variables and the like) are read only under `#if DEBUG` and listed in
+- Test hooks (`MENUBAR_MANAGER_TEST_*` environment variables and the like) are read only under `#if DEBUG` and listed in
   `docs/testing-vm.md`, "Debug-only test hooks".
 - Every move (including the Frost Bar's whole "move out → click → move back" flow) must be wrapped in
   `ItemMover.transaction`.
