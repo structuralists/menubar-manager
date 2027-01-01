@@ -216,23 +216,44 @@ final class SectionController {
         // behind the overflow chevron on a busy bar — until the next launch.
         observeAccessibilityForPlacement()
         placementTask = Task { [weak self] in
-            for (attempt, delay) in Self.placementRetryDelays.enumerated() {
-                let placed = await self?.placeOwnItemsWhenPossible()
+            attempts: for (attempt, delay) in Self.placementRetryDelays.enumerated() {
+                var entries = self?.knownEntries()
+                var placed = await self?.placeOwnItemsWhenPossible()
                 guard let self else { return }
                 // Placement only counts as done when the items really ended up where they belong (read back from
                 // Accessibility). A failed attempt is usually transient — the user's mouse was down, another move was
                 // running, the layout editor was open — so it is retried a couple of times instead of leaving the
                 // snowflake in the slot a fresh item lands in (behind the overflow chevron on a busy bar).
+                let deadline = ContinuousClock.now + delay
+                while placed != true {
+                    // On a first launch the items have no entries until macOS writes the order table: try again as soon
+                    // as there is a new one, not only after the delay.
+                    while entries == self.knownEntries() {
+                        guard ContinuousClock.now < deadline, !Task.isCancelled else { break }
+                        try? await Task.sleep(for: .milliseconds(500))
+                        await self.scanner.refreshOwnership()
+                    }
+                    guard entries != self.knownEntries(), !Task.isCancelled else { break }
+                    FrostLog.sections.notice("order table: new entries; placing the items again")
+                    entries = self.knownEntries()
+                    placed = await self.placeOwnItemsWhenPossible()
+                }
                 if placed == true {
                     self.hasPlacedOwnItems = true
-                    break
+                    break attempts
                 }
                 if Task.isCancelled { break }
                 FrostLog.sections.notice("placement attempt \(attempt + 1, privacy: .public) did not take; trying again")
-                try? await Task.sleep(for: delay)
             }
             self?.placementTask = nil
         }
+    }
+
+    /// The entries of the order table that placing the items can use: their own, and those of icons to put them beside.
+    private func knownEntries() -> Set<String> {
+        let table = MenuBarOrderTable.read() ?? [:]
+        return Set(ownItems().compactMap { MenuBarOrderTable.ownKey(autosaveName: $0.autosaveName, in: table) })
+            .union(OrderTableNames.shared.known.values)
     }
 
     /// Whether Frost's own items have been placed this launch (`placeOwnItems`). Until then, keeping relaunched icons
