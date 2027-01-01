@@ -47,11 +47,14 @@ public struct MenuBarItem: Identifiable, Hashable, Sendable {
     /// (`SystemItemRules.trailingSlots`). Only used to recognize them when neither an AX identifier nor a title is
     /// known.
     public let occupiesSystemSlot: Bool
+    /// False for an icon listed from Frost's memory while the bar doesn't report it (`UnreportedItems`). Its frame is
+    /// the last one seen, or a guess.
+    public let isReported: Bool
 
     public init(windowID: CGWindowID, frame: CGRect, isOnScreen: Bool, windowTitle: String,
                 bundleID: String?, pid: pid_t?, axDescription: String?, axTitle: String? = nil,
                 axIdentifier: String? = nil, identityKey: String? = nil, numberedIdentityKey: String? = nil,
-                occupiesSystemSlot: Bool = false) {
+                occupiesSystemSlot: Bool = false, isReported: Bool = true) {
         self.windowID = windowID
         self.frame = frame
         self.isOnScreen = isOnScreen
@@ -64,6 +67,7 @@ public struct MenuBarItem: Identifiable, Hashable, Sendable {
         self.identityKey = identityKey
         self.numberedIdentityKey = numberedIdentityKey
         self.occupiesSystemSlot = occupiesSystemSlot
+        self.isReported = isReported
     }
 
     public var id: CGWindowID { windowID }
@@ -78,7 +82,7 @@ public struct MenuBarItem: Identifiable, Hashable, Sendable {
         MenuBarItem(windowID: windowID, frame: frame, isOnScreen: isOnScreen, windowTitle: windowTitle,
                     bundleID: bundleID, pid: pid, axDescription: axDescription, axTitle: axTitle,
                     axIdentifier: axIdentifier, identityKey: identityKey, numberedIdentityKey: numberedIdentityKey,
-                    occupiesSystemSlot: occupiesSystemSlot)
+                    occupiesSystemSlot: occupiesSystemSlot, isReported: isReported)
     }
 
     /// The stable identity (owner + AX-derived key); nil while the owner is unresolved.

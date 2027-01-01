@@ -131,6 +131,25 @@ public enum ItemIdentityKey {
         return result == key ? nil : result
     }
 
+    /// The text a `desc:` / `help:` key was made from, without the occurrence suffix; nil for other keys. Numbers in it
+    /// are placeholders.
+    public static func text(of key: String) -> String? {
+        guard key.hasPrefix("desc:") || key.hasPrefix("help:") else { return nil }
+        var result = ""
+        var escaping = false
+        for character in key.dropFirst(5) {
+            if escaping || (character != "\\" && character != "#") {
+                result.append(character)
+                escaping = false
+            } else if character == "\\" {
+                escaping = true
+            } else {
+                break
+            }
+        }
+        return result
+    }
+
     /// The key text with the occurrence suffix's marker escaped (see the type's documentation).
     static func escaped(_ text: String) -> String {
         text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "#", with: "\\#")

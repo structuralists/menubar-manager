@@ -825,8 +825,8 @@ final class SectionController {
             hidden.collapseWidth = pushOut
             alwaysHidden.collapseWidth = pushOut
         } else {
-            hidden.collapseWidth = model?.layout[.hidden, default: []].isEmpty == false ? hiddenCollapseWidth : 0
-            alwaysHidden.collapseWidth = model?.layout[.alwaysHidden, default: []].isEmpty == false ? alwaysHiddenCollapseWidth : 0
+            hidden.collapseWidth = model?.arrangedLayout[.hidden, default: []].isEmpty == false ? hiddenCollapseWidth : 0
+            alwaysHidden.collapseWidth = model?.arrangedLayout[.alwaysHidden, default: []].isEmpty == false ? alwaysHiddenCollapseWidth : 0
         }
         if isEditing && isSuspendedForMove {
             hidden.mode = .pushOut
