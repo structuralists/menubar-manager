@@ -28,7 +28,6 @@ final class SectionController {
     /// Set by AppModel; used for navigation callbacks (Settings, Frost Bar).
     @ObservationIgnored weak var model: AppModel?
 
-    @ObservationIgnored private let preferences: Preferences
     @ObservationIgnored private let permissions: PermissionsService
     @ObservationIgnored private let scanner: MenuBarItemScanner
     /// How the menu bar is managed here (`MenuBarBackend`): the wide separators of macOS 26 or the bounded dividers
@@ -42,13 +41,6 @@ final class SectionController {
     @ObservationIgnored private var hidden: SeparatorItem?
     @ObservationIgnored private var alwaysHidden: SeparatorItem?
 
-    @ObservationIgnored private var rehideTask: Task<Void, Never>?
-    /// Polls for "Rehide when you're done" while the icons are revealed (`startSmartRehide`).
-    @ObservationIgnored private var smartRehideTask: Task<Void, Never>?
-    /// What smart rehide was last waiting for (nil: not running); logged when the delay timer collapses instead.
-    @ObservationIgnored private var smartRehideWaitingFor: String?
-    /// Mouse monitors (global + local) that collapse immediately on an outside click while expanded inline.
-    @ObservationIgnored private var outsideClickMonitors = EventMonitors()
     @ObservationIgnored private var settleTask: Task<Void, Never>?
     /// The control item windows located last time. Window IDs don't change for the life of the process, so they're
     /// reused as long as they're still in the scan results.
@@ -76,9 +68,7 @@ final class SectionController {
     private static let dropRedeliveredReplicaClicks = false
     #endif
 
-    init(preferences: Preferences, permissions: PermissionsService, scanner: MenuBarItemScanner,
-         backend: MenuBarBackend = .windowList) {
-        self.preferences = preferences
+    init(permissions: PermissionsService, scanner: MenuBarItemScanner, backend: MenuBarBackend = .windowList) {
         self.permissions = permissions
         self.scanner = scanner
         self.backend = backend
@@ -690,11 +680,9 @@ final class SectionController {
         guard !isEditing else { return }
         applyLengths()
         settleAndRescan()
-        if newState == .collapsed { cancelAutoRehide() } else { armAutoRehide() }
     }
 
     func beginEditing() {
-        cancelAutoRehide()
         isEditing = true
         applyLengths()
         settleAndRescan()
@@ -787,12 +775,11 @@ final class SectionController {
     /// Temporarily expands to at least `target` and waits for frames to settle (fast detection via `waitForFastSettle`,
     /// used by the Frost Bar's live refresh under the freeze frame, so faster is better). Returns the previous state for
     /// `restore(_:)` and whether the change was confirmed applied and settled (false on timeout: items aren't on screen
-    /// yet and the caller shouldn't capture). Doesn't arm auto-rehide. While editing, or if already expanded enough,
-    /// changes nothing (`settled` is true).
+    /// yet and the caller shouldn't capture). While editing, or if already expanded enough, changes nothing (`settled`
+    /// is true).
     func temporarilyExpand(_ target: State) async -> (previous: State, settled: Bool) {
         let original = state
         guard !isEditing, temporaryExpansion == nil, target > original else { return (original, true) }
-        cancelAutoRehide()
         let baseline = statusFrames()
         temporaryExpansion = TemporaryExpansion(prior: original)
         state = target
@@ -803,11 +790,10 @@ final class SectionController {
     }
 
     /// Ends the temporary expansion and waits to settle; returns whether the final state was confirmed applied. The
-    /// final state is `previous` (the state before `temporarilyExpand`), unless the user asked for another one
-    /// meanwhile (e.g. clicked the Frost icon on a display that expands in the menu bar): then that one, so their click
-    /// is neither lost nor undone. Collapsing occasionally takes a few hundred ms to apply (about 0.5 s measured in a
-    /// VM, with the separators still at expanded length meanwhile), and the freeze frame must stay until then, so the
-    /// timeout is longer than expanding (the Frost Bar passes as much as its freeze frame allows).
+    /// final state is `previous` (the state before `temporarilyExpand`), unless another one was requested meanwhile.
+    /// Collapsing occasionally takes a few hundred ms to apply (about 0.5 s measured in a VM, with the separators still
+    /// at expanded length meanwhile), and the freeze frame must stay until then, so the timeout is longer than expanding
+    /// (the Frost Bar passes as much as its freeze frame allows).
     @discardableResult
     func restore(_ previous: State, timeout: Duration = SectionController.restoreSettleTimeout) async -> Bool {
         let expansion = temporaryExpansion
@@ -824,14 +810,12 @@ final class SectionController {
             return true
         }
         guard target != state else {
-            // Already in the final state (the user asked for the temporary one): nothing to wait for.
-            if expansion != nil, target != .collapsed { armAutoRehide() }
+            // Already in the final state: nothing to wait for.
             return true
         }
         let baseline = statusFrames()
         state = target
         applyLengths()
-        if target != .collapsed { armAutoRehide() }
         let settled = await waitForFastSettle(baseline: baseline, timeout: timeout)
         scanner.rescan()
         return settled
@@ -1011,138 +995,7 @@ final class SectionController {
             await self?.waitForSettle(baseline: baseline)
             guard !Task.isCancelled, let self else { return }
             self.scanner.rescan()
-            // Expanded inline, hidden items are on screen: capture them to keep the image cache (incl. disk) fresh.
-            if self.state != .collapsed, !self.isEditing { self.model?.captureNaturallyVisibleItems() }
         }
-    }
-
-    // MARK: - Auto-rehide
-
-    private func armAutoRehide() {
-        cancelAutoRehide()
-        guard preferences.autoRehide, !isEditing else { return }
-        let delay = preferences.autoRehideDelay
-        rehideTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            // Don't collapse while a menu is open (e.g. the user is in the menu of a just-revealed icon) or the
-            // mouse is in the menu bar: check again later.
-            while self?.shouldDeferAutoRehide == true {
-                do { try await Task.sleep(for: Self.autoRehideRecheck) } catch { return }
-            }
-            guard let self, !self.isEditing, self.state != .collapsed else { return }
-            if let waiting = self.smartRehideWaitingFor {
-                // Smart rehide didn't fire before the delay: say why, so a report of icons staying shown too long can
-                // be told apart from a missed presentation.
-                FrostLog.sections.notice("""
-                    rehiding after the delay; smart rehide was waiting for \(waiting, privacy: .public)
-                    """)
-            }
-            self.setState(.collapsed)
-        }
-        if preferences.smartRehide { startSmartRehide() }
-        outsideClickMonitors.add(
-            matching: .leftMouseDown,
-            // Clicks in other apps.
-            global: { [weak self] event in
-                guard !SyntheticEvents.isPostedByFrost(event) else { return }
-                self?.outsideClick(at: NSEvent.mouseLocation)
-            },
-            // Clicks in Frost's own windows (Settings, onboarding). Frost's status items (snowflake, separators) are in
-            // the menu bar and excluded by `outsideClick`; clicking the snowflake toggles via `handleIconClick`.
-            local: { [weak self] event in
-                guard !SyntheticEvents.isPostedByFrost(event) else { return }
-                let point = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? NSEvent.mouseLocation
-                self?.outsideClick(at: point, in: event.window)
-            })
-    }
-
-    /// A click outside the menu bar (AppKit global coordinates): collapse. `window` is the Frost window of a local
-    /// event (status item windows don't count as outside). A click inside a popover hanging from the menu bar (one the
-    /// user opened from a revealed icon, `MenuBarPresentation`) is the user working in it, not a click elsewhere:
-    /// collapsing would move its icon away from under it.
-    private func outsideClick(at point: NSPoint, in window: NSWindow? = nil) {
-        guard !isEditing, state != .collapsed, !isInMenuBar(point) else { return }
-        if let window, window.className.contains("StatusBar") { return }
-        if window == nil, MenuBarPresentation.presentationContains(
-            ScreenCoordinates.cgPoint(fromAppKit: point), windows: MenuBarPresentation.currentWindows(),
-            menuBars: menuBarRects(), ownPID: getpid()) {
-            FrostLog.sections.debug("click inside a popover opened from the menu bar; not rehiding")
-            return
-        }
-        setState(.collapsed)
-    }
-
-    /// "Rehide when you're done" (`SmartRehide`): polls while the icons are revealed and collapses shortly (about
-    /// 2 s) after a menu or popover the user opened from the menu bar closed, or they switched apps. The delay timer stays as the
-    /// fallback. Ended by `cancelAutoRehide` (every state change, editing, a temporary expansion).
-    private func startSmartRehide() {
-        let start = SmartRehide(start: .now, frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier)
-        let initialWindows = Set(MenuBarPresentation.currentWindows().map(\.windowID))
-        smartRehideTask = Task { [weak self] in
-            var policy = start
-            var baseline = initialWindows
-            while true {
-                do { try await Task.sleep(for: Self.smartRehidePoll) } catch { return }
-                guard let self, !self.isEditing, self.temporaryExpansion == nil, self.state != .collapsed else { return }
-                let windows = MenuBarPresentation.currentWindows()
-                // Quiet for a while: whatever appeared meanwhile (a notification banner) isn't something the user
-                // opened from the menu bar. Taken before the check, so such a window never counts as a presentation.
-                if policy.acceptsNewBaseline { baseline = Set(windows.map(\.windowID)) }
-                let open = MenuBarPresentation.openWindows(in: windows, baseline: baseline,
-                                                           menuBars: self.menuBarRects(), ownPID: getpid())
-                let sample = SmartRehide.Sample(
-                    time: .now, isPointerInMenuBar: self.isInMenuBar(NSEvent.mouseLocation),
-                    isPresentationOpen: !open.isEmpty,
-                    frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier,
-                    isMouseButtonHeld: UserMouseButtons.isAnyHeld)
-                self.smartRehideWaitingFor = Self.smartRehideWait(open: open, sample: sample)
-                if case .collapse(let reason) = policy.update(sample) {
-                    FrostLog.sections.notice("rehiding: \(reason.rawValue, privacy: .public)")
-                    self.setState(.collapsed)
-                    return
-                }
-            }
-        }
-    }
-
-    private static let smartRehidePoll: Duration = .milliseconds(250)
-
-    /// What keeps smart rehide from collapsing at `sample`, for the log: the open presentations (with their apps'
-    /// bundle IDs), the pointer, a held button, or no trigger yet.
-    private static func smartRehideWait(open: [MenuBarPresentation.Window], sample: SmartRehide.Sample) -> String {
-        if !open.isEmpty {
-            let windows = open.prefix(4).map { window in
-                let app = window.ownerPID.flatMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }
-                return MenuBarPresentation.describe(window) + " of " + (app ?? "?")
-            }
-            return "an open menu or popover: " + windows.joined(separator: "; ")
-        }
-        if sample.isPointerInMenuBar { return "the pointer to leave the menu bar" }
-        if sample.isMouseButtonHeld { return "a mouse button to be released" }
-        return "a trigger (no menu or popover closed and no app switch since the icons were revealed)"
-    }
-
-    /// The menu bar of every display, in CG coordinates.
-    private func menuBarRects() -> [CGRect] {
-        NSScreen.screens.map { screen in
-            let frame = ScreenCoordinates.cgRect(fromAppKit: screen.frame)
-            return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: menuBarHeight(of: screen))
-        }
-    }
-
-    private static let autoRehideRecheck: Duration = .seconds(2)
-
-    private var shouldDeferAutoRehide: Bool {
-        ItemClicker.isMenuOnScreen() || isInMenuBar(NSEvent.mouseLocation)
-    }
-
-    private func cancelAutoRehide() {
-        rehideTask?.cancel()
-        rehideTask = nil
-        smartRehideTask?.cancel()
-        smartRehideTask = nil
-        smartRehideWaitingFor = nil
-        outsideClickMonitors.removeAll()
     }
 
     /// Whether a point (AppKit global coordinates) is inside the menu bar of its screen. The menu bar height is computed
@@ -1187,65 +1040,36 @@ final class SectionController {
         let isContextClick = event.type == .rightMouseUp
             || (event.type == .leftMouseUp && flags.contains(.control))
         FrostLog.sections.debug("Menubar Manager icon action (event type \(event.type.rawValue, privacy: .public))")
-        handleIconClick(context: isContextClick, option: flags.contains(.option),
-                        screen: clickedScreen(for: event))
-    }
-
-    /// The display a click on the Frost icon happened on. After a click on another display's replica, the system can
-    /// deliver the click to the button before it moves the real window to that display (seen in the VM during a
-    /// Frost Bar live refresh round), so the window's screen may still be the previous one; the pointer is where the
-    /// user clicked. Non-mouse actions (e.g. VoiceOver) use the window's screen.
-    private func clickedScreen(for event: NSEvent) -> NSScreen? {
-        let windowScreen = iconItem?.button?.window?.screen
-        guard [.leftMouseUp, .rightMouseUp, .leftMouseDown, .rightMouseDown].contains(event.type) else {
-            return windowScreen
-        }
-        let pointer = NSEvent.mouseLocation
-        return NSScreen.screens.first { NSMouseInRect(pointer, $0.frame, false) } ?? windowScreen
+        handleIconClick(context: isContextClick, option: flags.contains(.option))
     }
 
     /// A click on the Frost icon that the freeze frame of a background capture took (the icon had shifted under it, see
     /// `FrostBarController+ObscuredCapture`): handled now, once the menu bar is back as it was, as if it had reached
     /// the icon.
-    func replayIconClick(context: Bool, option: Bool, screen: NSScreen?) {
+    func replayIconClick(context: Bool, option: Bool) {
         FrostLog.sections.notice("handling a Menubar Manager icon click taken by a background capture's freeze frame")
-        handleIconClick(context: context, option: option, screen: screen)
+        handleIconClick(context: context, option: option)
     }
 
-    /// Right-click / Control-click -> menu; click -> Frost Bar (per the effective display mode of `screen`, the display
-    /// clicked on) or toggle collapsed <-> expanded; with ⌥ -> expandedAll.
-    private func handleIconClick(context: Bool, option: Bool, screen: NSScreen?) {
+    /// Right-click / Control-click -> menu; click -> Frost Bar, with ⌥ including the Always Hidden section. Without
+    /// Accessibility the Frost Bar says what it needs.
+    private func handleIconClick(context: Bool, option: Bool) {
         model?.presence.userClickedFrostIcon()
         if context {
             showMenu()
             return
         }
         if isEditing {
-            handleIconClickWhileEditing(option: option, screen: screen)
+            handleIconClickWhileEditing(option: option)
             return
         }
-        // The mode depends on Accessibility: read it now, a grant made in System Settings while Frost wasn't active
-        // may not have reached the cached value yet.
-        permissions.refresh()
-        let mode = preferences.effectiveDisplayMode(for: screen, capabilities: permissions.capabilities)
-        if mode == .frostBar {
-            model?.toggleFrostBar(option)
-            return
-        }
-        // During a temporary expansion (the Frost Bar's live refresh, possibly on another display) the real state is
-        // the temporary one; judge the click against the state the user sees and let `restore` apply it.
-        if temporaryExpansion != nil {
-            temporaryExpansion?.iconClicked(option: option)
-            FrostLog.sections.notice("Menubar Manager icon clicked during a temporary expansion; applied when it ends")
-            return
-        }
-        setState(state.afterIconClick(option: option))
+        model?.toggleFrostBar(option)
     }
 
     /// A plain click while the layout editor holds the menu bar (`IconClickWhileEditing`): ignored while the user works
     /// in the editor; otherwise the editor yields until its window is used again, and the click is handled once the
     /// menu bar has left editing.
-    private func handleIconClickWhileEditing(option: Bool, screen: NSScreen?) {
+    private func handleIconClickWhileEditing(option: Bool) {
         let editorIsKey = model?.isLayoutEditorWindowKey() ?? false
         switch IconClickWhileEditing.decide(editorWindowIsKey: editorIsKey) {
         case .ignore:
@@ -1270,7 +1094,7 @@ final class SectionController {
                     do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
                 }
                 self?.editorYieldTask = nil
-                self?.handleIconClick(context: false, option: option, screen: screen)
+                self?.handleIconClick(context: false, option: option)
             }
         }
     }
@@ -1292,8 +1116,7 @@ final class SectionController {
             menu.addItem(notice)
             menu.addItem(.separator())
         } else if !permissions.canManageItems {
-            // A reminder for users who chose "Not Now": the Frost Bar and the layout editor need Accessibility, and
-            // until then hidden icons expand in the menu bar.
+            // A reminder for users who chose "Not Now": the Frost Bar and the layout editor need Accessibility.
             let grant = NSMenuItem(
                 title: String(localized: "Grant Access…", comment: "Menubar Manager icon context menu item shown without Accessibility"),
                 action: #selector(grantAccessibility), keyEquivalent: "")
@@ -1488,8 +1311,7 @@ final class SectionController {
         let current = iconWindow?.screen?.displayID ?? 0
         FrostLog.sections.notice(
             "click on the Menubar Manager icon replica on display \(click.displayID) did not reach the button; handling it (icon on display \(current))")
-        let screen = NSScreen.screens.first { ($0.displayID ?? 0) == click.displayID } ?? iconWindow?.screen
-        handleIconClick(context: click.isContextClick, option: click.option, screen: screen)
+        handleIconClick(context: click.isContextClick, option: click.option)
     }
 
     @objc private func quit() { NSApp.terminate(nil) }

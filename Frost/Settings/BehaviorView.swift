@@ -2,8 +2,7 @@ import FrostCore
 import ServiceManagement
 import SwiftUI
 
-/// Behavior tab: how hidden icons are shown and rehidden, keeping icons in their sections, launch at login. Grouped
-/// form sections like System Settings.
+/// Behavior tab: keeping icons in their sections, launch at login. Grouped form sections like System Settings.
 struct BehaviorView: View {
     @Environment(AppModel.self) private var model
 
@@ -12,47 +11,6 @@ struct BehaviorView: View {
 
         Form {
             Section {
-                LabeledContent {
-                    Picker("Show hidden icons", selection: $preferences.displayMode) {
-                        ForEach(Preferences.DisplayMode.allCases, id: \.self) { mode in
-                            Text(mode.title).tag(mode)
-                        }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Show hidden icons")
-                        DisplayModeExplanation(mode: preferences.displayMode)
-                    }
-                }
-                if model.isMenuBarSupported && preferences.displayMode != .inline && !model.permissions.canManageItems {
-                    HStack(spacing: 12) {
-                        InlineNotice(text: RunningOS.usesSystemProtectionOverride
-                                         ? String(localized: "The Icon Bar needs access under Privacy & Security → System & App Protection Override. Until it’s granted, hidden icons expand in the menu bar.")
-                                         : String(localized: "The Icon Bar needs the Accessibility permission. Until it’s granted, hidden icons expand in the menu bar."),
-                                     symbol: "info.circle.fill", tint: .secondary)
-                        Spacer(minLength: 0)
-                        Button("Grant Access") { model.permissions.requestAccessibility() }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                    }
-                }
-                SettingRow(title: "Automatically rehide",
-                           subtitle: "Hides icons again after a delay, or when you click elsewhere.") {
-                    Toggle("Automatically rehide", isOn: $preferences.autoRehide)
-                        .labelsHidden().toggleStyle(.switch)
-                }
-                SettingRow(title: "Rehide when you’re done",
-                           subtitle: "Hides icons shortly after a menu you opened closes, or after you switch apps.") {
-                    Toggle("Rehide when you’re done", isOn: $preferences.smartRehide)
-                        .labelsHidden().toggleStyle(.switch)
-                }
-                .disabled(!preferences.autoRehide)
-                .opacity(preferences.autoRehide ? 1 : 0.5)
-                RehideDelayRow(delay: $preferences.autoRehideDelay)
-                    .disabled(!preferences.autoRehide)
-                    .opacity(preferences.autoRehide ? 1 : 0.5)
                 SettingRow(title: "Keep icons in their sections",
                            subtitle: "Moves an app’s icon back when macOS puts it elsewhere.") {
                     Toggle("Keep icons in their sections", isOn: $preferences.keepItemSections)
@@ -73,50 +31,6 @@ struct BehaviorView: View {
             }
         }
         .formStyle(.grouped)
-        .animation(.snappy, value: preferences.autoRehide)
-        .animation(.snappy, value: model.permissions.canManageItems)
-    }
-}
-
-/// The selected display mode's explanation. All explanations are laid out on top of each other (only the selected one
-/// visible), so the row is as tall as the longest one whatever the selection: switching modes never animates the
-/// row's height (moving the rows below and resizing the window) or overlaps texts of different line counts. The text
-/// switches instantly.
-private struct DisplayModeExplanation: View {
-    let mode: Preferences.DisplayMode
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(Preferences.DisplayMode.allCases, id: \.self) { candidate in
-                Text(candidate.explanation)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .opacity(candidate == mode ? 1 : 0)
-                    .accessibilityHidden(candidate != mode)
-            }
-        }
-        .transaction { $0.animation = nil }
-    }
-}
-
-private struct RehideDelayRow: View {
-    @Binding var delay: Double
-
-    var body: some View {
-        LabeledContent("Rehide delay") {
-            HStack(spacing: 12) {
-                Slider(value: $delay, in: 5...60, step: 5) {
-                    Text("Rehide delay")
-                }
-                .labelsHidden()
-                .frame(width: 200)
-                Text("\(Int(delay)) sec")
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-                    .frame(width: 52, alignment: .trailing)
-            }
-        }
     }
 }
 
@@ -159,23 +73,5 @@ private struct LaunchAtLoginRow: View {
                 : String(localized: "Couldn’t turn off launch at login: \(reason)")
         }
         status = service.status
-    }
-}
-
-extension Preferences.DisplayMode {
-    var title: String {
-        switch self {
-        case .automatic: String(localized: "Automatic", comment: "Display mode")
-        case .inline: String(localized: "In Menu Bar", comment: "Display mode")
-        case .frostBar: String(localized: "Icon Bar", comment: "Display mode")
-        }
-    }
-
-    var explanation: String {
-        switch self {
-        case .automatic: String(localized: "Uses the Icon Bar on displays with a notch, the menu bar elsewhere.")
-        case .inline: String(localized: "Hidden icons expand in the menu bar.")
-        case .frostBar: String(localized: "Hidden icons appear in a panel below the menu bar.")
-        }
     }
 }

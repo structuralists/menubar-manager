@@ -156,7 +156,7 @@ final class FrostBarController {
 
     // MARK: - Open / close
 
-    /// The Frost icon was clicked (display mode is Frost Bar). While the panel is open, a plain click always closes
+    /// The Frost icon was clicked. While the panel is open, a plain click always closes
     /// it (one click, whatever the ⌥ state it was opened with); a ⌥-click shows / hides the Always Hidden section
     /// instead (a short fade and height change, see `FrostBarContent`). While the panel is still opening (waiting for a
     /// lingering item to move back) or has only just appeared, a click doesn't close it (`FrostBarIconClick`).

@@ -19,9 +19,6 @@ struct OnboardingState: Equatable {
     /// macOS 27.3+: third-party Accessibility access is granted under Privacy & Security → System & App Protection
     /// Override rather than the assistive-only Accessibility pane.
     var usesSystemProtectionOverride = false
-    /// First run with existing icons in the Always Hidden section: once Accessibility is granted they are moved to the
-    /// Hidden section automatically (see `NewItemPlacer`).
-    var firstRunPlacementPending = false
 
     /// Everything works once Accessibility is granted; Screen Recording only adds real icon images
     /// (`PermissionCapabilities`).
@@ -34,8 +31,6 @@ struct OnboardingState: Equatable {
     var isWaitingForScreenRecordingPrompt: Bool {
         screenRecordingRequested && !screenRecording && screenRecordingPromptPending
     }
-    /// Explains where existing icons are for now while Accessibility is missing and no relaunch is pending.
-    var showsPlacementNote: Bool { firstRunPlacementPending && !isReady && !needsRelaunch }
 }
 
 /// Actions emitted by the onboarding view.
@@ -74,16 +69,9 @@ struct OnboardingRootView: View {
                                     screenRecording: permissions.screenRecording,
                                     screenRecordingRequested: permissions.screenRecordingRequested,
                                     usesScreenRecording: RunningOS.usesScreenRecording,
-                                    usesSystemProtectionOverride: RunningOS.usesSystemProtectionOverride,
-                                    firstRunPlacementPending: firstRunPlacementPending)
+                                    usesSystemProtectionOverride: RunningOS.usesSystemProtectionOverride)
         state.screenRecordingPromptPending = permissions.isScreenRecordingPromptPending
         return state
-    }
-
-    /// First run, and the Always Hidden section really has existing icons (the system puts icons without a saved
-    /// position there; determined from window frames, which needs no permissions).
-    private var firstRunPlacementPending: Bool {
-        model.newItems.isFirstRunPlacementPending && !model.layout[.alwaysHidden, default: []].isEmpty
     }
 }
 
@@ -147,9 +135,6 @@ struct OnboardingView: View {
                 } else if state.isReady {
                     NextStepNotice()
                         .transition(.blurReplace.combined(with: .move(edge: .top)))
-                } else if state.showsPlacementNote {
-                    PlacementNote()
-                        .transition(.opacity)
                 }
             }
             .padding(.top, 14)
@@ -191,10 +176,6 @@ struct OnboardingView: View {
 
     private var footer: some View {
         HStack(spacing: 10) {
-            Label("Hiding icons needs no permissions", systemImage: "lock.open")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .labelStyle(.titleAndIcon)
             Spacer(minLength: 8)
             if state.needsRelaunch {
                 // The next step is the relaunch, so it is the default button whatever else is ready.
@@ -352,25 +333,7 @@ private struct RelaunchNotice: View {
     }
 }
 
-/// First run, not yet granted: existing icons stay in the Always Hidden section for now and move to the Hidden
-/// section once granted. A single line, not a card.
-private struct PlacementNote: View {
-    var body: some View {
-        Label {
-            Text("Existing icons stay in Always Hidden until Accessibility is granted, then move to Hidden automatically.")
-                .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "info.circle")
-        }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 4)
-    }
-}
-
-/// Once Accessibility is granted: explains that existing icons start out in the Hidden section and points the user to
-/// the layout editor.
+/// Once Accessibility is granted: nothing is hidden yet, so it points the user to the layout editor.
 private struct NextStepNotice: View {
     var body: some View {
         HStack(spacing: 12) {
@@ -378,7 +341,7 @@ private struct NextStepNotice: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("You’re all set")
                     .font(.callout.weight(.semibold))
-                Text("Existing icons start out in the Hidden section. Open the layout editor and drag the ones you use often back to Visible.")
+                Text("All icons are visible for now. Open the layout editor and drag the ones you don’t need to see to Hidden.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

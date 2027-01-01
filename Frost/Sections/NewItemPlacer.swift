@@ -51,10 +51,6 @@ final class NewItemPlacer {
         ItemMemoryStore.markFirstRun(defaults: defaults)
     }
 
-    /// First run: existing icons are still in Always Hidden and will move to Hidden once Accessibility is granted
-    /// (onboarding shows a note based on this). Not observable: onboarding re-reads it when permissions change
-    /// (the first decision only happens once Accessibility is granted).
-    var isFirstRunPlacementPending: Bool { store.isFirstRunPlacementPending }
     private static let debounce: Duration = .milliseconds(500)
     private static let retryDelay: Duration = .seconds(2)
     /// At most this many moves per move transaction; the rest follow after `retryDelay`, so a long batch (e.g. at login)
