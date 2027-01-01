@@ -10,6 +10,8 @@ comment there. In a fresh clone run `gh repo set-default structuralists/menubar-
 
 - macOS 27 only. Code for macOS 26 is still here and is to be removed.
 - Frost is under the MIT license: keep `LICENSE` and its copyright line. Ice and Thaw are GPL: do not copy their code.
+- **The bundle is `Menubar Manager.app`,** not named after the repository like the organization's other apps: macOS shows
+  the file name when it asks for permissions, and the app's texts use the display name.
 - **Names.** The app's own name, identifier (`dev.lubelski.menubar-manager`) and texts are its own. The code still has
   Frost's names: the `Frost/` folder, the `FrostCore` module, types such as `FrostBarController`, and "Frost" and
   "Frost Bar" in comments and in this file, which mean this app and its Icon Bar.
@@ -19,7 +21,7 @@ comment there. In a fresh clone run `gh repo set-default structuralists/menubar-
 ```bash
 swift build && swift test    # before finishing any change, without new warnings
 scripts/lint/lazy-chains.sh  # lint
-scripts/bundle.sh            # build/menubar-manager.app, launches nothing
+scripts/bundle.sh            # build/Menubar Manager.app, launches nothing
 scripts/render-icon.sh       # after changing AppIconDrawing.swift
 scripts/release.sh 0.1.0 --dry-run   # the release files into build/release, publishes nothing
 ```
