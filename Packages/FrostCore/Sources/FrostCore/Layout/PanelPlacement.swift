@@ -39,7 +39,7 @@ public enum PanelPlacement {
     /// than the available width, it starts at the left margin. `topInset` is the transparent margin above the
     /// visible content (defaults to `inset`). With `topInset == gap` the window's top edge sits exactly on the menu
     /// bar's bottom edge, so the panel's shadow is not drawn into the menu bar (on real hardware that shows as a
-    /// dark band that flickers when the freeze frame is put up / removed).
+    /// dark band).
     public static func frame(size: CGSize, inset: CGFloat, topInset: CGFloat? = nil, anchorMaxX: CGFloat,
                              screenFrame: CGRect, visibleFrame: CGRect, menuBarHeight: CGFloat,
                              gap: CGFloat = defaultGap, margin: CGFloat = defaultMargin) -> CGRect {

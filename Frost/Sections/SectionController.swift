@@ -5,25 +5,17 @@ import Observation
 /// Manages Frost's section boundaries and snowflake. macOS 26 uses three status items (left to right:
 /// `[AH separator] [H separator] [Frost icon]`); macOS 27 adds a bounded companion at each boundary.
 ///
-/// On macOS 26:
-/// - collapsed: H uses `PushOutSeparator.collapseWidth` (widest display width, >= 1000 pt), pushing everything to its
-///   left off screen; AH stays compact (`length = 0`, 16 pt) since H already pushes it and all Always Hidden items off
-///   screen, avoiding a second wide `NSStatusBarWindow` backing store.
-/// - expanded: H is 0 (narrowed further to 1 pt with a constraint trick); AH uses `PushOutSeparator.collapseWidth`.
-/// - expandedAll: H and AH are both 0 (no line shown; the AH line only appears in the layout editor).
-/// - isEditing: overrides the above; H and AH both show as thin vertical lines (`length = 8`).
+/// Both sections are hidden, except while the layout editor is open or an icon is moved. On macOS 26, H then uses
+/// `PushOutSeparator.collapseWidth` (widest display width, >= 1000 pt), pushing everything to its left off screen; AH
+/// stays compact (`length = 0`, 16 pt) since H already pushes it and all Always Hidden items off screen, avoiding a
+/// second wide `NSStatusBarWindow` backing store. While `isEditing`, H and AH both show as thin vertical lines
+/// (`length = 8`).
 @Observable
 @MainActor
 final class SectionController {
-    typealias State = SectionState
-
-    private(set) var state: State = .collapsed
     private(set) var isEditing = false
     /// Temporarily collapsed during editing to perform a move (see `whileCollapsedForMove`).
     @ObservationIgnored private var isSuspendedForMove = false
-    /// A temporary expansion (Frost Bar live refresh) in progress: state changes requested meanwhile are recorded
-    /// and applied by `restore` (see `TemporaryExpansion`).
-    @ObservationIgnored private var temporaryExpansion: TemporaryExpansion?
 
     /// Set by AppModel; used for navigation callbacks (Settings, Frost Bar).
     @ObservationIgnored weak var model: AppModel?
@@ -180,8 +172,8 @@ final class SectionController {
         if backend != .accessibility {
             let pushOut = windowListPushOutLength
             hidden = SeparatorItem(autosaveName: hiddenName, backend: backend, initialLength: pushOut)
-            // Initial state is `.collapsed`: `hidden` pushes `alwaysHidden` off screen, so `alwaysHidden` starts
-            // compact (16 pt) and never allocates a wide backing store unless `.expanded` is used.
+            // `hidden` pushes `alwaysHidden` off screen, so `alwaysHidden` starts compact (16 pt) and never allocates a
+            // wide backing store.
             alwaysHidden = SeparatorItem(autosaveName: alwaysHiddenName, backend: backend, initialLength: 0)
         } else {
             resetDividerWidths()
@@ -667,21 +659,6 @@ final class SectionController {
 
     // MARK: - State
 
-    /// Switches to `newState` (while editing, only records it without changing the appearance). During a temporary
-    /// expansion only records the request: `restore` ends in it, so the freeze frame is removed only once the
-    /// requested state is confirmed.
-    func setState(_ newState: State) {
-        if temporaryExpansion != nil {
-            temporaryExpansion?.request(newState)
-            FrostLog.sections.notice("state \(newState.rawValue) requested during a temporary expansion; applied when it ends")
-            return
-        }
-        state = newState
-        guard !isEditing else { return }
-        applyLengths()
-        settleAndRescan()
-    }
-
     func beginEditing() {
         isEditing = true
         applyLengths()
@@ -692,7 +669,8 @@ final class SectionController {
     func endEditing() {
         model?.rememberAccessibilityOrder()
         isEditing = false
-        setState(.collapsed)
+        applyLengths()
+        settleAndRescan()
     }
 
     /// Runs `body` with the menu bar temporarily collapsed (separators pushed out) during editing, then restores the
@@ -770,59 +748,7 @@ final class SectionController {
     @ObservationIgnored private var isRevealedForMove = false
     /// Since when every section has been shown (nil: one is hidden).
     @ObservationIgnored private(set) var everythingShownSince: ContinuousClock.Instant?
-    var usesLiveAccessibilityOrder: Bool { isEditing || isRevealedForMove || state == .expandedAll }
-
-    /// Temporarily expands to at least `target` and waits for frames to settle (fast detection via `waitForFastSettle`,
-    /// used by the Frost Bar's live refresh under the freeze frame, so faster is better). Returns the previous state for
-    /// `restore(_:)` and whether the change was confirmed applied and settled (false on timeout: items aren't on screen
-    /// yet and the caller shouldn't capture). While editing, or if already expanded enough, changes nothing (`settled`
-    /// is true).
-    func temporarilyExpand(_ target: State) async -> (previous: State, settled: Bool) {
-        let original = state
-        guard !isEditing, temporaryExpansion == nil, target > original else { return (original, true) }
-        let baseline = statusFrames()
-        temporaryExpansion = TemporaryExpansion(prior: original)
-        state = target
-        applyLengths()
-        let settled = await waitForFastSettle(baseline: baseline, timeout: Self.expandSettleTimeout)
-        scanner.rescan()
-        return (original, settled)
-    }
-
-    /// Ends the temporary expansion and waits to settle; returns whether the final state was confirmed applied. The
-    /// final state is `previous` (the state before `temporarilyExpand`), unless another one was requested meanwhile.
-    /// Collapsing occasionally takes a few hundred ms to apply (about 0.5 s measured in a VM, with the separators still
-    /// at expanded length meanwhile), and the freeze frame must stay until then, so the timeout is longer than expanding
-    /// (the Frost Bar passes as much as its freeze frame allows).
-    @discardableResult
-    func restore(_ previous: State, timeout: Duration = SectionController.restoreSettleTimeout) async -> Bool {
-        let expansion = temporaryExpansion
-        temporaryExpansion = nil
-        let target = expansion?.finalState ?? previous
-        if let expansion, expansion.requested != nil {
-            FrostLog.sections.notice("""
-                ending a temporary expansion in state \(target.rawValue) requested meanwhile \
-                (was \(expansion.prior.rawValue))
-                """)
-        }
-        guard !isEditing else {
-            state = target
-            return true
-        }
-        guard target != state else {
-            // Already in the final state: nothing to wait for.
-            return true
-        }
-        let baseline = statusFrames()
-        state = target
-        applyLengths()
-        let settled = await waitForFastSettle(baseline: baseline, timeout: timeout)
-        scanner.rescan()
-        return settled
-    }
-
-    static let expandSettleTimeout: Duration = .milliseconds(500)
-    static let restoreSettleTimeout: Duration = .milliseconds(1500)
+    var usesLiveAccessibilityOrder: Bool { isEditing || isRevealedForMove }
 
     private func applyLengths() {
         guard let hidden, let alwaysHidden else { return }
@@ -854,26 +780,11 @@ final class SectionController {
             alwaysHidden.mode = .line
             return
         }
-        applySectionLengths()
-    }
-
-    private func applySectionLengths() {
-        guard let hidden, let alwaysHidden else { return }
-        switch state {
-        case .collapsed:
-            hidden.mode = .pushOut
-            // On macOS 26, `hidden` already pushes `alwaysHidden` and all Always Hidden items off screen; keeping
-            // `alwaysHidden` compact (16 pt, un-narrowed so off-screen drop points and replica widths stay intact)
-            // avoids a second wide `NSStatusBarWindow` backing store.
-            alwaysHidden.mode = backend == .windowList ? .compact : .pushOut
-        case .expanded:
-            // Widen `alwaysHidden` before shrinking `hidden` so Always Hidden items stay off screen during the switch.
-            alwaysHidden.mode = .pushOut
-            hidden.mode = .zero
-        case .expandedAll:
-            hidden.mode = .zero
-            alwaysHidden.mode = .zero
-        }
+        hidden.mode = .pushOut
+        // On macOS 26, `hidden` already pushes `alwaysHidden` and all Always Hidden items off screen; keeping
+        // `alwaysHidden` compact (16 pt, un-narrowed so off-screen drop points and replica widths stay intact) avoids a
+        // second wide `NSStatusBarWindow` backing store.
+        alwaysHidden.mode = backend == .windowList ? .compact : .pushOut
     }
 
     /// Push-out length on macOS 26: wide enough to clear the widest connected display (`PushOutSeparator`).
@@ -1041,14 +952,6 @@ final class SectionController {
             || (event.type == .leftMouseUp && flags.contains(.control))
         FrostLog.sections.debug("Menubar Manager icon action (event type \(event.type.rawValue, privacy: .public))")
         handleIconClick(context: isContextClick, option: flags.contains(.option))
-    }
-
-    /// A click on the Frost icon that the freeze frame of a background capture took (the icon had shifted under it, see
-    /// `FrostBarController+ObscuredCapture`): handled now, once the menu bar is back as it was, as if it had reached
-    /// the icon.
-    func replayIconClick(context: Bool, option: Bool) {
-        FrostLog.sections.notice("handling a Menubar Manager icon click taken by a background capture's freeze frame")
-        handleIconClick(context: context, option: option)
     }
 
     /// Right-click / Control-click -> menu; click -> Frost Bar, with ⌥ including the Always Hidden section. Without

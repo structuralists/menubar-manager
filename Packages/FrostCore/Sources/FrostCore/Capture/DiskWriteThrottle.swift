@@ -1,10 +1,10 @@
 /// Limits how often each key's value is written to disk: the first value for a key is written right away, later ones
 /// at most once per `interval`; values arriving in between are kept (only the newest) until they are due or flushed.
 ///
-/// Used for the item image disk cache: live refresh recaptures dynamic icons (a clock, a CPU meter) about once per
-/// second while the Frost Bar is open, and writing a PNG + JSON pair for every change would be pointless disk I/O.
+/// Used for the item image disk cache: the layout editor recaptures dynamic icons (a clock, a CPU meter) every
+/// few seconds while it is open, and writing a PNG + JSON pair for every change would be pointless disk I/O.
 /// The disk cache only needs to be reasonably fresh for the next launch; the newest capture is flushed when the
-/// panel closes and when Frost quits.
+/// editor closes and when Frost quits.
 public struct DiskWriteThrottle<Key: Hashable, Value> {
     public let interval: Duration
     private var lastWrite: [Key: ContinuousClock.Instant] = [:]

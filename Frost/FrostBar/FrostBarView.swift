@@ -95,8 +95,7 @@ enum FrostBarMetrics {
     /// windows.
     static let inset: CGFloat = 40
     /// The top margin only leaves the gap to the menu bar: the window's top edge sits exactly at the menu bar's bottom
-    /// edge so no shadow is drawn into the menu bar (on real GPUs that is a visible dark band that also flickers when
-    /// the freeze frame is added / removed). Clipping the top shadow is therefore intentional.
+    /// edge so no shadow is drawn into the menu bar (on real GPUs that is a visible dark band). Clipping the top shadow is therefore intentional.
     static let topInset: CGFloat = PanelPlacement.defaultGap
     /// Panel corner radius (matches macOS 26 menus / popovers).
     static let cornerRadius: CGFloat = 20
@@ -144,7 +143,7 @@ enum FrostBarMetrics {
     }
 
     /// Tile widths: the capture width, or for items without a capture yet the width the capture will have (the
-    /// item's frame), so the panel doesn't resize when a live refresh delivers it (see `TileWidth`).
+    /// item's frame), so the panel doesn't resize when there is one (see `TileWidth`).
     static func tileWidths(_ items: [MenuBarItem], _ state: FrostBarState) -> [CGFloat] {
         let cap = gridCap(state)
         return items.map { item in

@@ -1,6 +1,6 @@
 /// Whether the user is at the Mac: the displays are awake, the screen isn't locked, the login session is the active
 /// (console) one and the system isn't going to sleep. While away, nothing Frost shows can be seen, so periodic work
-/// that touches the menu bar (Frost Bar live refresh, layout editor refreshes) pauses.
+/// that touches the menu bar (layout editor refreshes) pauses.
 public struct UserPresence: Equatable, Sendable {
     public enum Reason: String, CaseIterable, Sendable {
         case displaysAsleep, screenLocked, sessionInactive, systemSleeping

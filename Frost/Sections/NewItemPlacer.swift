@@ -93,7 +93,6 @@ final class NewItemPlacer {
     private func observe() {
         withObservationTracking {
             _ = scanner.items
-            _ = sections.state
             _ = sections.isEditing
             _ = permissions.canManageItems
             _ = presence.isAway
@@ -109,21 +108,11 @@ final class NewItemPlacer {
 
     private func schedule(after delay: Duration) {
         evaluateTask?.cancel()
-        evaluations &+= 1
-        let evaluation = evaluations
-        isIdle = false
         evaluateTask = Task { [weak self] in
             do { try await Task.sleep(for: delay) } catch { return }
             await self?.evaluate()
-            // Idle unless the decision scheduled another one (a retry, the rest of a batch) or a newer one replaced it.
-            if self?.evaluations == evaluation { self?.isIdle = true }
         }
     }
-
-    /// No decision is pending or running: the background capture of items behind the notch waits for this, so it
-    /// never moves an item while new-item placement or the section memory is about to look at or move items.
-    private(set) var isIdle = true
-    private var evaluations = 0
 
     /// A move to make: a new icon to Hidden, or a re-added icon back to its remembered section (`restore`).
     private struct Placement {
@@ -180,18 +169,13 @@ final class NewItemPlacer {
             schedule(after: Self.retryDelay)
             return
         }
-        let collapsed = sections.state == .collapsed
         var placements: [Placement] = []
 
-        // New icons: only collapsed (on a crowded notched display while expanded, items that don't fit get placed left
-        // of AH).
-        if collapsed {
-            let decision = store.decideNewItems(layout: layout, items: scanner.items, considered: considered)
-            considered = decision.considered
-            placements += decision.toMove.map { Placement(item: $0, section: .hidden, kind: .new) }
-        }
+        let decision = store.decideNewItems(layout: layout, items: scanner.items, considered: considered)
+        considered = decision.considered
+        placements += decision.toMove.map { Placement(item: $0, section: .hidden, kind: .new) }
 
-        placements += observeSections(layout: layout, controls: controls, collapsed: collapsed,
+        placements += observeSections(layout: layout, controls: controls,
                                       skipping: Set(placements.map(\.item.windowID)))
         guard !placements.isEmpty else { return }
         // Move in a task that doesn't inherit cancellation: the rescans during the move change `scanner.items`,
@@ -205,7 +189,7 @@ final class NewItemPlacer {
 
     /// Feeds a trustworthy layout to the `SectionKeeper` (records the user's moves, seeds unknown icons) and returns
     /// the icons to move back into their remembered sections.
-    private func observeSections(layout: MenuBarLayout, controls: FrostControlWindows, collapsed: Bool,
+    private func observeSections(layout: MenuBarLayout, controls: FrostControlWindows,
                                  skipping: Set<CGWindowID>) -> [Placement] {
         let items = scanner.items
         let displayBounds = scanner.menuBarDisplay?.frame ?? CGDisplayBounds(CGMainDisplayID())
@@ -219,7 +203,7 @@ final class NewItemPlacer {
         let outcome = store.observeSections(layout: layout, items: items, obscured: obscured,
                                             movedByFrost: mover.takeMovedWindowIDs(), skipping: skipping,
                                             restoreEnabled: preferences.keepItemSections,
-                                            canMove: collapsed && !mover.isShuttingDown)
+                                            canMove: !mover.isShuttingDown)
         for move in outcome.userMoves {
             FrostLog.newItems.notice("""
                 remembering \(move.identity.bundleID, privacy: .public) \
@@ -326,7 +310,7 @@ final class NewItemPlacer {
             schedule(after: settle - waited)
             return
         }
-        guard sections.hasPlacedOwnItems, sections.state == .collapsed, !mover.isBusy, !mover.isShuttingDown,
+        guard sections.hasPlacedOwnItems, !mover.isBusy, !mover.isShuttingDown,
               !UserMouseButtons.isAnyHeld, !isPaused(), !presence.isAway, !ItemClicker.isMenuOnScreen() else {
             schedule(after: Self.retryDelay)
             return

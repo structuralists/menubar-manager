@@ -24,10 +24,8 @@ public enum FrostLog {
     public static let mover = Logger(subsystem: subsystem, category: "mover")
     /// Icon capture and the disk cache.
     public static let capture = Logger(subsystem: subsystem, category: "capture")
-    /// Frost Bar panel, live refresh, click forwarding and moving back.
+    /// Frost Bar panel, click forwarding and moving back.
     public static let frostBar = Logger(subsystem: subsystem, category: "frostbar")
-    /// Freeze frame.
-    public static let freezeFrame = Logger(subsystem: subsystem, category: "freezeframe")
     /// Activation hand-off for click forwarding and the "click outside" fallback.
     public static let activation = Logger(subsystem: subsystem, category: "activation")
     /// Layout editor.

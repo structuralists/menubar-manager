@@ -41,7 +41,7 @@ public final class MenuBarItemScanner {
     /// The display `items` are on (the one with the active menu bar, where the real windows are).
     /// nil until the first scan.
     public private(set) var menuBarDisplay: MenuBarDisplay?
-    /// Frames (CG) of the Frost icon replicas on other displays, used by the freeze frame and cursor checks.
+    /// Frames (CG) of the Frost icon replicas on other displays, used by the Frost Bar's click checks.
     @ObservationIgnored public private(set) var replicaIconFrames: [CGDirectDisplayID: CGRect] = [:]
 
     /// CG frames of the real windows of Frost's three control items (injected by the app layer, converted from
