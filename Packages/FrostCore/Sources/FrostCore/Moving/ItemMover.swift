@@ -341,71 +341,36 @@ public final class ItemMover {
             let frames = Self.frames(of: items)
             if Self.isSatisfiedOn27(itemID, destination, frames: frames, controls: controlWindows()) { return }
 
-            let down = CGPoint(x: item.frame.midX, y: item.frame.midY)
-            // The mouse-down has to land on *this* item. Its frame is what Accessibility reports, and an item the bar
-            // isn't drawing keeps reporting the frame it had — posting there would press whatever is actually at that
-            // point, possibly another app's status item. The system is asked which element is at the point; if that is
-            // not this item, nothing is posted.
-            guard let pid = item.pid, let identityKey = item.identityKey,
-                  await Self.verifyItemAt(down, pid: pid, identityKey: identityKey) else {
-                FrostLog.mover.notice("""
-                    not posting a ⌘-drag of \(itemID, privacy: .public): Accessibility does not report it at                     (\(Int(down.x), privacy: .public), \(Int(down.y), privacy: .public)), the point the mouse-down                     would land on
-                    """)
-                tally.record(.notPosted)
-                continue
+            // Prototype: write the system's order table instead of dragging. No drag follows a failed write.
+            let controls = controlWindows()
+            let table = MenuBarOrderTable.read() ?? [:]
+            func tableKey(_ wanted: MenuBarItem) -> String? {
+                for name in ["Frost27.HiddenDivider", "Frost27.HiddenDivider.Pair", "Frost27.AlwaysHiddenDivider",
+                             "Frost27.AlwaysHiddenDivider.Pair", "FrostIcon"]
+                where AXMenuBarInventory.ownWindowID(autosaveName: name) == wanted.windowID {
+                    return MenuBarOrderTable.ownKey(autosaveName: name, in: table)
+                }
+                return MenuBarOrderTable.key(of: wanted, among: items, in: table)
             }
-            // The item is lifted out of the layout while it is dragged, so the windows that were between its old and
-            // its new slot slide over by its width; the mouse-up is aimed with that in mind and corrected afterwards
-            // from the observed result rather than from a formula.
-            let planned = Self.dropPoint(for: destination, targetFrame: target.frame)
-            movedWindowIDs.insert(itemID)
-            syntheticDragActive(true)
-            defer { syntheticDragActive(false) }
-            let posted = await Task.detached {
-                Self.postDirectDrag(mouseDown: down, mouseUp: planned, cursor: disposition)
-            }.value
-            defer { posted.concealment?.end(warpingTo: posted.savedCursor) }
-            guard posted.downAt != nil else {
-                FrostLog.mover.notice("""
-                    ⌘-drag of \(itemID, privacy: .public) not posted: a mouse button went down right before it
-                    """)
-                tally.record(.notPosted)
-                continue
-            }
-            FrostLog.mover.info("""
-                direct ⌘-drag of \(itemID, privacy: .public) \(String(describing: destination), privacy: .public) \
-                (attempt \(tally.count + 1, privacy: .public)): \(posted.description, privacy: .public)
+            let side: MenuBarOrderTable.Side = if case .leftOf = destination { .left } else { .right }
+            let itemKey = tableKey(item), targetKey = tableKey(target)
+            let wrote = if let itemKey, let targetKey { MenuBarOrderTable.place(itemKey, side, of: targetKey) } else { false }
+            FrostLog.mover.notice("""
+                order table: \(itemKey ?? "unknown item", privacy: .public) \(String(describing: side), privacy: .public) \
+                of \(targetKey ?? "unknown target", privacy: .public), written: \(wrote, privacy: .public)
                 """)
-            var satisfied = false
-            var landed: CGRect?
-            for poll in 0..<Self.directVerifyPolls {
-                if poll > 0 { try? await Task.sleep(for: Self.directVerifyInterval) }
-                await axRefresh()
-                let current = Self.frames(of: axItems())
-                landed = current[itemID]
-                if Self.isSatisfiedOn27(itemID, destination, frames: current, controls: controlWindows()) {
-                    satisfied = true
-                    break
+            if wrote {
+                for _ in 0..<15 {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    await axRefresh()
+                    if Self.isSatisfiedOn27(itemID, destination, frames: Self.frames(of: axItems()), controls: controls) {
+                        FrostLog.mover.notice("order table: verified")
+                        return
+                    }
                 }
             }
-            if let concealment = posted.concealment {
-                concealment.end(warpingTo: CursorPlacement.finalPosition(disposition, saved: posted.savedCursor,
-                                                                        landedItemFrame: landed,
-                                                                        displayBounds: menuBarDisplayBounds))
-            }
-            if satisfied {
-                FrostLog.mover.info("""
-                    direct ⌘-drag of \(itemID, privacy: .public) verified against the order the menu bar reports
-                    """)
-                return
-            }
-            if posted.interrupted {
-                FrostLog.mover.notice("""
-                    direct ⌘-drag of \(itemID, privacy: .public) was cut short by the user's mouse button; trying \
-                    again once it is released
-                    """)
-            }
-            tally.record(posted.interrupted ? .interrupted : .failed)
+            tally.record(.failed)
+            continue
         }
         throw ItemMoveError.didNotMove
     }
