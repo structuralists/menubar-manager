@@ -1,12 +1,12 @@
 name: Bug report
-description: Something in Frost doesn't work or looks wrong.
+description: Something in Menubar Manager doesn't work or looks wrong.
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for taking the time to report a problem. Please check
-        [existing issues](https://github.com/frostbar/frost/issues) first.
+        [existing issues](https://github.com/structuralists/menubar-manager/issues) first.
         Screenshots or a short screen recording help a lot — crop out anything personal.
   - type: textarea
     id: what-happened
@@ -14,15 +14,15 @@ body:
       label: What happened?
       description: What did you do, what did you expect, and what happened instead?
       placeholder: |
-        1. Click the snowflake
-        2. Click a hidden icon in the Frost Bar
+        1. Click the Menubar Manager icon
+        2. Click a hidden icon in the Icon Bar
         3. Its menu opens in the wrong place
     validations:
       required: true
   - type: input
-    id: frost-version
+    id: app-version
     attributes:
-      label: Frost version
+      label: Menubar Manager version
       description: Settings → About.
       placeholder: "0.1.2"
     validations:
@@ -32,7 +32,7 @@ body:
     attributes:
       label: macOS version
       description: Apple menu → About This Mac.
-      placeholder: "macOS 26.6.2"
+      placeholder: "macOS 27.2"
     validations:
       required: true
   - type: dropdown
@@ -59,7 +59,7 @@ body:
       options:
         - Automatic
         - In Menu Bar
-        - Frost Bar
+        - Icon Bar
   - type: textarea
     id: menu-bar
     attributes:
@@ -72,5 +72,5 @@ body:
       description: |
         Optional. Run this in Terminal right after reproducing the problem and paste the output
         (it contains window IDs and app bundle IDs, no personal content):
-        `/usr/bin/log show --last 5m --info --style compact --predicate 'subsystem == "dev.frost.Frost"'`
+        `/usr/bin/log show --last 5m --info --style compact --predicate 'subsystem == "dev.lubelski.menubar-manager"'`
       render: text

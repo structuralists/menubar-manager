@@ -64,7 +64,7 @@ Other observations:
   removal and the domain is `[:]` afterwards. A process that just exits or crashes does not delete them (the keys were
   still there after the run that crashed).
 - **Leftover windows**: after an app quits, its status item windows may stay in CGWindowList. For example
-  `dev.frost.Frost` with width 0 on the secondary display; `Item-0` at 38 pt with `onscreen=false` on the main display.
+  `dev.lubelski.menubar-manager` with width 0 on the secondary display; `Item-0` at 38 pt with `onscreen=false` on the main display.
 - AX: this process's `kAXExtrasMenuBarAttribute` has 6 children; `AXTitle` is the button title, `AXDescription` is
   empty.
   - A regular item's AX frame is CG `x − 1`, `w + 2`, `y = 7.5`, `h = 24`.

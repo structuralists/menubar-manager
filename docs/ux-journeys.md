@@ -25,7 +25,7 @@ All of this happens in the VM ([`testing-vm.md`](testing-vm.md)); never on the d
 
 | State | How to get it (in the guest unless noted) |
 | --- | --- |
-| Fresh install | Quit Frost; `defaults delete dev.frost.Frost`; from the host, `scripts/vm/vm-grant-tcc.sh --revoke`; deploy |
+| Fresh install | Quit Frost; `defaults delete dev.lubelski.menubar-manager`; from the host, `scripts/vm/vm-grant-tcc.sh --revoke`; deploy |
 | No permissions, onboarding done | As above, then launch, and close onboarding with **Not Now** |
 | Accessibility only | Host: `scripts/vm/vm-grant-tcc.sh --revoke screen`; relaunch Frost |
 | Everything granted | Host: `scripts/vm/vm-grant-tcc.sh`; relaunch Frost |
