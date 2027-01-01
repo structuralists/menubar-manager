@@ -113,9 +113,11 @@ final class AppModel {
         // macOS 27: the strip capture is taken from the display (no per-item windows), and the frames come from the
         // Accessibility scan.
         capturer.backend = backend
-        capturer.itemFrames = { [weak scanner] in
-            Dictionary((scanner?.items ?? []).map { ($0.windowID, $0.frame) }, uniquingKeysWith: { a, _ in a })
+        // Unreported items are included so that a capture of the others doesn't drop their pictures.
+        capturer.itemFrames = { [weak scanner, weak self] in
+            Dictionary(((scanner?.items ?? []) + (self?.unreportedItems ?? [])).map { ($0.windowID, $0.frame) }, uniquingKeysWith: { a, _ in a })
         }
+        scanner.didRead = { [weak self] in self?.updateUnreportedItems() }
         capturer.capturesInvalidated = { [weak self] in self?.capturesInvalidated() }
     }
 
@@ -141,6 +143,37 @@ final class AppModel {
         return ArrangedLayout.layout(of: scanner.items, own: own,
                                      order: sections.usesLiveAccessibilityOrder ? [] : accessibilityOrder,
                                      remembered: { [newItems] in newItems.rememberedSection(of: $0) })
+    }
+
+    /// macOS 27: hidden icons the bar doesn't report (`UnreportedItems`), updated after every Accessibility read.
+    private(set) var unreportedItems: [MenuBarItem] = []
+    @ObservationIgnored private var unreported = UnreportedItems()
+
+    private func updateUnreportedItems() {
+        unreported.observe(scanner.items)
+        // Without a readable bar every remembered icon would count as missing.
+        let running = scanner.status == .ok
+            ? Dictionary(AXExtrasReader.runningApps().map { ($0.bundleID, $0.pid) }, uniquingKeysWith: { a, _ in a })
+            : [:]
+        let found = unreported.items(sections: newItems.rememberedSections, reported: scanner.items, running: running)
+        if found != unreportedItems { unreportedItems = found }
+    }
+
+    /// The sections as the user arranged them, for showing: `layout` plus the hidden icons the bar doesn't report. Moves
+    /// use `layout`, since an unreported icon can't be a neighbour to place something beside.
+    var arrangedLayout: MenuBarLayout {
+        var result = layout
+        guard !result.isEmpty else { return result }
+        let ranks = Dictionary(accessibilityOrder.enumerated().map { ($0.element, $0.offset) }, uniquingKeysWith: min)
+        for section in [MenuBarSection.hidden, .alwaysHidden] {
+            let missing = unreportedItems.filter { newItems.rememberedSection(of: $0) == section }
+            guard !missing.isEmpty else { continue }
+            let all = missing + result[section, default: []]
+            result[section] = all.enumerated().sorted {
+                (ranks[$0.element.windowID] ?? .max, $0.offset) < (ranks[$1.element.windowID] ?? .max, $1.offset)
+            }.map(\.element)
+        }
+        return result
     }
 
     /// Opens the settings window. A nil `tab` keeps the window's current (or initial) tab.

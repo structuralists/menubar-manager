@@ -154,7 +154,8 @@ public final class ItemImageCapturer {
         let key: ItemImageCacheKey
         /// Keys the entry may still be stored under (`ItemImageCacheKey.earlierKeys`): the first hit is moved to `key`.
         let earlierKeys: [ItemImageCacheKey]
-        let pixelHeight: Int
+        /// nil when the item's height isn't known (`MenuBarItem.isReported`): a picture of any height is accepted.
+        let pixelHeight: Int?
         let scale: CGFloat
     }
 
@@ -194,7 +195,8 @@ public final class ItemImageCapturer {
             let key = ItemImageCacheKey(identity: identity, appearance: appearance, scale: Int(scale))
             guard !diskMisses.contains(key) else { return nil }
             return CacheRequest(windowID: item.windowID, key: key, earlierKeys: key.earlierKeys(of: item),
-                                pixelHeight: Int((item.frame.height * scale).rounded()), scale: scale)
+                                pixelHeight: item.isReported ? Int((item.frame.height * scale).rounded()) : nil,
+                                scale: scale)
         }
     }
 
@@ -203,7 +205,7 @@ public final class ItemImageCapturer {
     nonisolated private static func prepare(_ request: CacheRequest, from diskCache: ItemImageDiskCache)
         -> PreparedCapture? {
         guard let cached = diskCache.load(request.key, migratingFrom: request.earlierKeys),
-              abs(cached.image.height - request.pixelHeight) <= 1,
+              request.pixelHeight.map({ abs(cached.image.height - $0) <= 1 }) ?? true,
               let copy = PixelCopy(cached.image), copy.hasVisiblePixels
         else { return nil }
         var template: CGImage?
