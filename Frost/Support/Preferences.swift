@@ -59,7 +59,7 @@ final class Preferences {
         autoRehide = defaults.object(forKey: Key.autoRehide) as? Bool ?? true
         autoRehideDelay = defaults.object(forKey: Key.autoRehideDelay) as? Double ?? 15
         smartRehide = defaults.object(forKey: Key.smartRehide) as? Bool ?? true
-        displayMode = defaults.string(forKey: Key.displayMode).flatMap(DisplayMode.init(rawValue:)) ?? .automatic
+        displayMode = defaults.string(forKey: Key.displayMode).flatMap(DisplayMode.init(rawValue:)) ?? .frostBar
         hasCompletedOnboarding = defaults.object(forKey: Key.hasCompletedOnboarding) as? Bool ?? false
         keepItemSections = defaults.object(forKey: Key.keepItemSections) as? Bool ?? true
         screenRecordingHintDismissed = defaults.bool(forKey: Key.screenRecordingHintDismissed)
