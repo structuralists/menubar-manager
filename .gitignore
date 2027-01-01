@@ -7,7 +7,7 @@ xcuserdata/
 .wt/
 .swiftpm/
 
-# Never commit signing certificates or private keys (docs/releasing.md)
+# Never commit signing certificates or private keys
 *.p12
 *.pem
 *.key

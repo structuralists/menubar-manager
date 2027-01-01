@@ -57,13 +57,10 @@ the commit count.
   `Settings/` (including the layout editor), `Onboarding/`, `Support/` (preferences, `EventMonitors`, the Debug-only
   `FrameProbe`), `App/` (`AppModel` wires the components and navigation callbacks together).
   `Resources/Localizable.xcstrings`: the String Catalog (English base, zh-Hans).
-- `Tools/FakeItems/`: a fake third-party menu bar app for testing (VM testing only).
-- `scripts/`: building, releasing and the icon. `scripts/lint/`: lint checks run by CI. `Spikes/`: early
-  proof-of-concept programs, not part of the build.
-- `scripts/vm/` and `docs/testing-vm.md`: Frost's tools for testing in a virtual machine. They expect Frost's name,
-  Makefile and release scripts and do not work now. Kept until someone decides what is worth taking over.
-- `docs/macos-behavior.md`: measured menu bar behavior of macOS 26, and how macOS 27 differs. Read it before changing
-  low-level code.
+- `Tools/`: `FakeItems/`, a fake third-party menu bar app, and `VirtualDisplay/`, a second display. Both for testing.
+- `scripts/`: building, releasing and the icon. `scripts/lint/`: lint checks run by CI.
+- `docs/testing.md`: how to try the app on screen. Read it before running the app.
+- `docs/macos-behavior.md`: measured menu bar behavior of macOS 27. Read it before changing low-level code.
 - `docs/manual-test-checklist.md` and `docs/ux-journeys.md`: Frost's checks by hand, still in Frost's names.
 
 ## Hard rules
@@ -99,8 +96,8 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   only the snowflake (`SectionController.installNoticeOnly`): no separators (never removed either, so their saved
   positions stay), no scanner, Frost Bar, new-item placement, captures or layout editing, and no
   onboarding; the snowflake's menu and Settings show the notice, and Sparkle keeps working so a supporting release can
-  arrive. Anything new that touches the menu bar must stay behind this gate. Test it on macOS 26 with
-  `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1`, and on macOS 27 in the `frost-test-27` VM (`testing-vm.md`, "macOS 27 VM").
+  arrive. Anything new that touches the menu bar must stay behind this gate. Test it with
+  `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`docs/testing.md`).
 - The owner of every status item window is Control Center; the real owner must be matched through AX
   (`kAXExtrasMenuBarAttribute`) by midX (4 pt tolerance).
 
@@ -165,19 +162,17 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
 - A ⌘-drag's mouse-down lifts the item to the cursor and the menu bar slides the windows between its old slot and the
   mouse-down (the Frost icon) over to close the gap; the mouse-up is placed against those *current* positions. A
   mouse-up posted at a fixed delay with frames read before the drag is either ignored (before the lift) or lands one
-  slot off (target among the sliding windows). `ItemMover` releases via `DragRelease` (`macos-behavior.md`, "Later
-  measurement"). After the mouse-up the item jumps into its slot without sliding; only the windows left of it slide
+  slot off (target among the sliding windows). `ItemMover` releases via `DragRelease`. After the mouse-up the item jumps into its slot without sliding; only the windows left of it slide
   (~0.4 s). The Frost Bar clicks as soon as the item has landed (`ItemMover.move(_:to:until: .itemLanded)`,
-  `LandingDetector`): its menu still opens at the final position. Click-to-menu latency is measured with
-  `scripts/vm/guest-click-latency.swift` and the per-forward `click forward of …` log line.
+  `LandingDetector`): its menu still opens at the final position. The `click forward of …` log
+  line has each click's timing.
 - The user's own mouse during a ⌘-drag: `ItemMover` posts nothing if a button is down right before the mouse-down,
   posts the mouse-up early when one goes down meanwhile (also a click between two polls, seen by the HID press count,
   `UserMouseButtons.pressCount`; Frost's session-tap events don't count) and retries such an attempt without using up
   `maxAttempts` (`MoveAttempts`). A ⌘-drag posted while a menu is open doesn't take effect and closes the menu
   (measured: a menu the user opened right before a Frost Bar move back closed ~0.4 s later): moves that can wait pass
   `yieldingToMenus`. After a fallback to the section's edge, the Frost
-  Bar makes one corrective move into the slot (`RestorePlan.correction`). Time a click against a move back with
-  `scripts/vm/guest-moveback-click.swift`.
+  Bar makes one corrective move into the slot (`RestorePlan.correction`).
 - `@Observable` notifies on every assignment, equal or not: the scanner publishes `items` / `status` only when they
   change, and the layout editor's `state` reads only what it shows (each notification re-renders the whole editor, a
   30–70 ms hitch in the VM).
@@ -194,8 +189,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   capture strip and the notch check all go by it). A replica = the real window shifted by a fixed per-display
   offset, with the same width; the only exception is Frost's separator narrowed to 1 pt (the replica stays 16 pt).
   On two displays of the same height, pushed-out real windows and replicas interleave, all outside the display
-  rectangles, and geometry alone can't tell them apart (`MenuBarDisplayResolver`; measurements in
-  `macos-behavior.md`, "Multiple displays"). When the snowflake replica on an inactive display is clicked, the
+  rectangles, and geometry alone can't tell them apart (`MenuBarDisplayResolver`). When the snowflake replica on an inactive display is clicked, the
   mouse-down / mouse-up first show up in Frost's **global** monitor (they belong to another window), and after
   switching displays the system does **not always** redeliver the click to the button (on a real Mac both left and
   right clicks can be lost; in the VM left clicks are redelivered, right clicks are not): `ReplicaClickDetector`
@@ -212,14 +206,6 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
   icon the icon is one item further left than where users click.
 - Launches and quits of menu-bar-only apps (LSUIElement) don't trigger `NSWorkspace` launch/terminate
   notifications; observe the list of running apps instead.
-- Don't grab the VNC framebuffer while doing timing or frame-by-frame checks in the VM: it slows the guest down
-  (the clock skips seconds, refreshes show 0.5–0.8 s outliers). `screencapture -v` only emits frames when the image
-  changes, so it can't tell whether a clock is on time (use a probe that captures the clock window).
-- Every build runs with the Hardened Runtime. Builds signed with the self-signed certificate need
-  `com.apple.security.cs.disable-library-validation` (`Frost-SelfSigned.entitlements`): it has no Team ID, so library
-  validation would reject Sparkle.framework and Frost would not launch; Developer ID releases use `Frost.entitlements`
-  without it. The VM runs with SIP disabled and does **not** enforce library validation, so it can't catch this
-  (`docs/releasing.md`, "Hardened Runtime and entitlements").
 - Don't put continuously running animations (e.g. `.symbolEffect(.breathe)`) in Frost's windows; one once froze the
   main thread. Use one-shot effects only.
 
@@ -282,7 +268,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
 ## Code conventions
 
 - **Walk the user journeys, not just the features**: after changing a user-facing flow (permissions, onboarding,
-  Settings, the Frost Bar, the snowflake menu, updates), walk the affected journeys in `docs/ux-journeys.md` in the VM
+  Settings, the Frost Bar, the snowflake menu, updates), walk the affected journeys in `docs/ux-journeys.md`
   from a clean state, granting permissions through the real System Settings switches. Look for friction (extra
   clicks, lost windows, lingering prompts, stale state, dead ends), not only failures. New flows get a journey.
 - **Keep the README in step with the UI.**
@@ -310,7 +296,7 @@ The bullets below are macOS 26 unless they say otherwise; macOS 27 is a separate
 - Coordinates: CG / AX / CGEvent always use the global top-left origin; convert to AppKit's bottom-left origin only
   when placing an NSWindow (and from it for NSEvent locations); convert with `ScreenCoordinates`.
 - Test hooks (`MENUBAR_MANAGER_TEST_*` environment variables and the like) are read only under `#if DEBUG` and listed in
-  `docs/testing-vm.md`, "Debug-only test hooks".
+  `docs/testing.md`, "Debug-only test hooks".
 - Every move (including the Frost Bar's whole "move out → click → move back" flow) must be wrapped in
   `ItemMover.transaction`.
 - Language: code, comments, docs, test data and commit messages are in English. Chinese appears only in

@@ -1,14 +1,7 @@
-// Run inside the guest: add a second (virtual) display to the VM so multi-display behaviour can be tested
-// without touching the host. tart / Virtualization.framework give a macOS guest only one display; this uses
-// CoreGraphics' private CGVirtualDisplay (the API DeskPad / BetterDisplay use). The display exists while this
-// process runs; kill it to unplug the display.
+// Adds a second, virtual display for as long as it runs, so behaviour with two displays can be tested. Uses CoreGraphics'
+// private CGVirtualDisplay. To build and use it, see docs/testing.md.
 //
-//   clang -fobjc-arc -framework Foundation -framework CoreGraphics guest-virtual-display.m -o /tmp/vdisplay
-//   /tmp/vdisplay <width> <height> [hidpi 0|1] [right|left|above|below|x,y]
-//   e.g. /tmp/vdisplay 1920 1080 0 left       # 1920×1080 pt display to the LEFT of the main one, tops aligned
-//
-// It is not visible through the VM's VNC framebuffer (that only shows the physical display); use
-// `screencapture -D 2` in the guest to see it. Its menu bar replicas show up in CGWindowList like a real one's.
+//   virtual-display <width> <height> [hidpi 0|1] [right|left|above|below|x,y]
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 
@@ -52,7 +45,7 @@ int main(int argc, const char *argv[]) {
 
         CGVirtualDisplayDescriptor *descriptor = [[CGVirtualDisplayDescriptor alloc] init];
         descriptor.queue = dispatch_get_main_queue();
-        descriptor.name = @"Frost Test Display";
+        descriptor.name = @"Menubar Manager Test Display";
         descriptor.maxPixelsWide = w * scale;
         descriptor.maxPixelsHigh = h * scale;
         descriptor.sizeInMillimeters = CGSizeMake(w * 0.28, h * 0.28);

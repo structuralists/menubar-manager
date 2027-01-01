@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Build FakeItems.app (dev.lubelski.menubar-manager.FakeItems), FakeItemsB.app (dev.lubelski.menubar-manager.FakeItemsB) and FakeItemsDemo.app
 # (dev.lubelski.menubar-manager.FakeItemsDemo, shown as "Menu Extras", for README recordings)
-# from main.swift into build/FakeItems/, ad-hoc signed. Host build only; the apps
-# are meant to run inside the test VM (scripts/vm/vm-fake-items.sh).
+# from main.swift into build/FakeItems/, ad-hoc signed. Launches nothing.
+# For testing only: see docs/testing.md.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 out="$here/../../build/FakeItems"
 mkdir -p "$out"
 bin="$out/FakeItems-bin"
-swiftc -swift-version 6 -O -target arm64-apple-macos26.0 -o "$bin" "$here/main.swift"
+swiftc -swift-version 6 -O -target arm64-apple-macos27.0 -o "$bin" "$here/main.swift"
 for spec in "FakeItems:dev.lubelski.menubar-manager.FakeItems:FakeItems" "FakeItemsB:dev.lubelski.menubar-manager.FakeItemsB:FakeItemsB" \
   "FakeItemsDemo:dev.lubelski.menubar-manager.FakeItemsDemo:Menu Extras"; do
   IFS=: read -r name id display <<<"$spec"
@@ -26,7 +26,7 @@ for spec in "FakeItems:dev.lubelski.menubar-manager.FakeItems:FakeItems" "FakeIt
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
   <key>CFBundleVersion</key><string>1</string>
-  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSMinimumSystemVersion</key><string>27.0</string>
   <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
