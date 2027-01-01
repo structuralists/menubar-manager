@@ -1,4 +1,4 @@
-// FakeItems: a throw-away menu bar app for GUI-testing Frost inside the test VM.
+// FakeItems: a throw-away menu bar app for testing the app on screen.
 // It creates several status items with distinct autosave names and different
 // widths / behaviours (NSMenu, NSPopover, no-op). The item set is chosen by the
 // bundle identifier, so the same source builds two apps with different owners:
@@ -21,7 +21,7 @@
 // different "secondary" menu on a right click / Control-click, like many real status items.
 // Every interaction is appended to /tmp/fakeitems.log so tests can verify that a
 // click forwarded by Frost really reached the item.
-// Build + deploy: scripts/vm/vm-fake-items.sh. Never run it on the host desktop.
+// Build: Tools/FakeItems/build.sh. See docs/testing.md.
 import AppKit
 
 enum Behaviour { case menu, popover, noop, dual }

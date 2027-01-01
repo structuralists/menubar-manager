@@ -1,6 +1,6 @@
 # UX journeys
 
-End-to-end walks through Frost as a user experiences it, run in the VM from a clean state. They complement
+End-to-end walks through Frost as a user experiences it, run from a clean state. They complement
 [`manual-test-checklist.md`](manual-test-checklist.md): the checklist asks "does each feature work?", a journey asks
 "how does it feel to get from A to B?". Extra clicks, windows that vanish or open behind other apps, prompts that
 linger, state that doesn't update, dead ends, and text that assumes knowledge the user doesn't have all slip through
@@ -19,21 +19,21 @@ Settings disappeared after the Screen Recording relaunch. A user found both.
 
 ## How to run
 
-All of this happens in the VM ([`testing-vm.md`](testing-vm.md)); never on the development machine's desktop.
+Run them on a Mac or a virtual machine kept for tests ([`testing.md`](testing.md)), never on a person's own desktop.
 
 **Clean states.** Each journey names the state it starts from:
 
-| State | How to get it (in the guest unless noted) |
+| State | How to get it |
 | --- | --- |
-| Fresh install | Quit Frost; `defaults delete dev.lubelski.menubar-manager`; from the host, `scripts/vm/vm-grant-tcc.sh --revoke`; deploy |
+| Fresh install | Quit Frost; `defaults delete dev.lubelski.menubar-manager`; `tccutil reset All dev.lubelski.menubar-manager` |
 | No permissions, onboarding done | As above, then launch, and close onboarding with **Not Now** |
-| Accessibility only | Host: `scripts/vm/vm-grant-tcc.sh --revoke screen`; relaunch Frost |
-| Everything granted | Host: `scripts/vm/vm-grant-tcc.sh`; relaunch Frost |
-| Previous release installed | Host: `gh release download v<previous> -R frostbar/frost -p '*.dmg'`; install it in the guest; grant permissions; arrange a layout |
+| Accessibility only | `tccutil reset ScreenCapture dev.lubelski.menubar-manager`; relaunch Frost |
+| Everything granted | Turn both on in System Settings; relaunch Frost |
+| Previous release installed | `gh release download v<previous> -R structuralists/menubar-manager`; install it; grant permissions; arrange a layout |
 
-**Grant permissions the way a user does.** In permission journeys, use the real switches in System Settings
-(password: see `testing-vm.md`), not the TCC script. The script skips the system prompts and the distributed
-notifications that Frost reacts to, and those are exactly where friction hides. Use the script only to set up a
+**Grant permissions the way a user does.** In permission journeys, use the real switches in System Settings,
+not a script that writes the grants. A script skips the system prompts and the distributed
+notifications that Frost reacts to, and those are exactly where friction hides. Use one only to set up a
 journey's start state.
 
 **Vary the environment.** Run each journey at least once in Light and once in Dark Mode, and the permission and
@@ -41,7 +41,7 @@ Settings journeys once in zh-Hans (launch Frost with `--args -AppleLanguages '(z
 third-party icons, including the text items (a counter, a percentage).
 
 **Evidence.** Take a screenshot at every step that changes what is on screen, and keep the log stream open
-(`make vm-logs`). Keep screenshots outside the repository and refer to them by file name in the report.
+(`testing.md`). Keep screenshots outside the repository and refer to them by file name in the report.
 
 ## What to look for at every step
 
@@ -93,11 +93,10 @@ before. When you fix a finding, add it to "Watch for" so the next run checks it.
 
 **Start:** no permissions, onboarding closed with Not Now.
 
-1. Click the snowflake, then ⌥-click it: hidden icons expand in the menu bar; nothing is broken.
+1. Click the snowflake, then ⌥-click it: the Frost Bar says Accessibility is needed and offers Grant Access.
 2. Right-click the snowflake: the menu offers Grant Access….
 3. Open Settings: no tab expands the menu bar; every tab that needs Accessibility says so and offers Grant Access.
-4. Grant Accessibility from one of those places and click the snowflake right away: the Frost Bar opens (if that is
-   the display mode).
+4. Grant Accessibility from one of those places and click the snowflake right away: the Frost Bar opens.
 
 **Watch for:**
 - Notices without a button.
@@ -150,9 +149,9 @@ before. When you fix a finding, add it to "Watch for" so the next run checks it.
 
 ### J6. Daily use: the Frost Bar
 
-**Start:** everything granted, display mode Frost Bar, several hidden and always-hidden icons.
+**Start:** everything granted, several hidden and always-hidden icons.
 
-1. Open the Frost Bar; images are current (clocks tick).
+1. Open the Frost Bar; every icon shows its saved picture (a counter may be out of date).
 2. Click an icon: its menu opens in the menu bar, the pointer moves to it once and stays.
 3. Dismiss the menu and move away: the icon goes back within about a second and the snowflake is where it was.
    Click the snowflake's usual spot right away: the Frost Bar opens.
@@ -168,26 +167,6 @@ before. When you fix a finding, add it to "Watch for" so the next run checks it.
   (an unread-message icon) staying in their sections, without `moved N remembered section(s)` repeating in the log.
 - A click on the menu bar just as the icon goes back (another icon, an app menu, the snowflake): the icon still ends
   up in its exact slot, and a menu that click opened stays open (the icon goes back once it closes).
-
-### J6a. Daily use: in the menu bar
-
-**Start:** everything granted, display mode In Menu Bar, **Automatically rehide** and **Rehide when you’re done** on,
-several hidden icons, one of them with a popover.
-
-1. Click the snowflake, open a revealed icon's menu and pick an entry: the icons hide again about 2 s after the menu
-   closes (long enough to glance at them or open another one).
-2. Click the snowflake, open a menu and press Esc with the pointer still on the menu bar: the icons stay until the
-   pointer leaves the menu bar.
-3. Click the snowflake, open the popover icon and work in the popover (click its controls): the icons stay and the
-   popover stays where it is. Close it: the icons hide.
-4. Click the snowflake and ⌘-Tab to another app: the icons hide about 2 s later.
-5. Turn **Rehide when you’re done** off in Settings → Behavior and repeat step 1: the icons stay until the delay or a
-   click elsewhere.
-
-**Watch for:**
-- The icons hiding while a menu or popover opened from them is still in use, or while the pointer is on the menu bar.
-- A popover left floating with its icon gone.
-- The icons staying revealed long after the user moved on (another app in front, the menu long closed).
 
 ### J7. Arranging icons: the layout editor
 
@@ -232,16 +211,9 @@ several hidden icons, one of them with a popover.
 
 **Start:** the previous release installed, with a layout arranged.
 
-Automated by `make vm-upgrade-test` ([`testing-vm.md`](testing-vm.md), "Upgrade test"): it runs the previous release
-on a seeded layout with FakeItems until it has stored its state, installs the build over it and checks that it keeps
-running without a crash, keeps every icon in its section, keeps the settings, migrates the cached images, doesn't
-re-key remembered sections after the first minute, and opens no window by itself. Releases can't be published without
-it (`releasing.md`, "Making a release"). Walk the steps below by hand for what it doesn't cover: the Sparkle path, the
-look of the Frost Bar, prompts.
-
 1. Install the new build over it: no permission is asked for again, onboarding doesn't reappear, and the layout and
    settings are kept.
-2. If the Sparkle path can be exercised (see `releasing.md`, "Testing an update in the VM"), update through it
+2. If the Sparkle path can be exercised (see `manual-test-checklist.md`, section 10), update through it
    instead.
 
 **Watch for:**
@@ -251,22 +223,21 @@ look of the Frost Bar, prompts.
 
 ### J11. macOS 27 (the accessibility backend)
 
-**Start:** macOS 27 (the `frost-test-27` VM), once fresh, once upgrading over a release that arranged a layout.
+**Start:** once fresh, once upgrading over a release that arranged a layout.
 
 1. Launch Frost with several third-party icons running. The snowflake appears next to the system controls. Own
    divider pairs are created narrow and aligned with the arranged sections, with positive own-item hit tests.
 2. Open Settings → Layout. Drag icons into Hidden, waiting for each drop to finish. Each drop moves the actual icon;
    closing the editor collapses the configured section. Check the framebuffer, not only AX coordinates. Keep an
    icon in Visible as a control, and put another in Always Hidden to check both boundaries independently.
-3. Click the snowflake in Frost Bar mode: the panel contains only the configured Hidden icons. Option-click includes
+3. Click the snowflake: the panel contains only the configured Hidden icons. Option-click includes
    Always Hidden. No own divider or Visible system control appears as a tile. The order stays stable after collapse.
 4. Click a hidden tile. The menu bar briefly reveals; the target moves right of the snowflake, the other hidden icons
    collapse again, and the pointer lands on the target before its native menu opens. Esc closes the menu. While the
    pointer remains on the icon it stays out; moving away lets it return to its original neighbours and disappear.
 5. Reopen Layout and verify the original order, then relaunch Frost and repeat. A pending return from an interrupted
    forward must survive a failed recovery attempt and clear only after the recorded slot is observed.
-6. In Menu Bar mode, click the snowflake to reveal Hidden and Option-click to reveal Always Hidden too. Behavior and
-   About retain the macOS 26 UI. Check Light and Dark Mode.
+6. Check Light and Dark Mode.
 7. Quit and relaunch the app of an arranged icon (and once with Frost quit meanwhile). The bar reveals once, the icons
    the system put elsewhere go back into the bands Layout shows, and the bar collapses; the Frost Bar still lists
    exactly the configured Hidden icons.
@@ -284,8 +255,8 @@ look of the Frost Bar, prompts.
 
 ### J12. A macOS version without a backend (notice only)
 
-**Start:** macOS 26 with `FROST_TEST_UNSUPPORTED_OS=1`. The case is any macOS version Frost has no backend for; the
-flag is how it is reached today, since the versions that exist (26 and 27) both have one.
+**Start:** a debug build with `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`). The case is any macOS version Frost has no backend for; the
+flag is how it is reached today, since macOS 27 has one.
 
 1. Launch Frost: nothing in the menu bar moves; only the snowflake appears. No onboarding.
 2. Click the snowflake (left, then right): the menu says this version of macOS isn't supported yet and that an update
@@ -301,8 +272,8 @@ flag is how it is reached today, since the versions that exist (26 and 27) both 
 
 ### J13. Real Mac only
 
-These can't be reproduced in the VM; run them on a test Mac before releases that touch the related code: a notched
-display (icons behind the notch, Automatic mode), an external display (switching the active menu bar), and real
+These need real hardware; run them on a test Mac before releases that touch the related code: a notched
+display (icons behind the notch), an external display (switching the active menu bar), and real
 third-party menu bar apps.
 
 ## Reporting
@@ -314,10 +285,10 @@ List findings as High, Medium or Low. For each finding, give:
 - evidence (screenshot names, log lines);
 - a suggested fix.
 
-Keep findings confirmed in the VM separate from suspicions based on reading the code. Also list what could not be
+Keep findings confirmed on screen separate from suspicions based on reading the code. Also list what could not be
 exercised and why. After fixing, add the lesson to the journey's "Watch for", and add new journeys when a run uncovers
 a flow that isn't covered.
 
-To hand a run to an agent, point it to this file, `AGENTS.md` and `testing-vm.md`, name the journeys to walk, and ask
+To hand a run to an agent, point it to this file, `AGENTS.md` and `testing.md`, name the journeys to walk, and ask
 for the report above without code changes.
 

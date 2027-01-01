@@ -1,9 +1,8 @@
 # Frost manual test checklist
 
-Go through every item before a release. All GUI testing happens in the VM (see [`testing-vm.md`](testing-vm.md)); never
-run Frost on the development machine's desktop. Items the VM cannot simulate (a notched display, a real external
-display, etc.) are tested on a dedicated test Mac (the second display in the VM is a virtual display inside the guest;
-see `testing-vm.md`).
+Go through every item before a release. Test on a Mac or a virtual machine kept for tests, never on a person's own
+desktop: [`testing.md`](testing.md) says how, with test icons and a virtual second display. A notched display and a real
+external display need a real test Mac. "The VM" below is the virtual machine Frost's authors used.
 
 For each item, record: environment (model / displays / macOS version) and result (✅ / ❌ / notes).
 
@@ -12,7 +11,7 @@ For each item, record: environment (model / displays / macOS version) and result
 
 ## 0. Preparation
 
-- [ ] `./scripts/create-signing-cert.sh && make build` succeeds; `make test-core` passes.
+- [ ] `scripts/bundle.sh` succeeds; `swift test` passes.
 - [ ] Reset the first-launch state: `defaults delete dev.lubelski.menubar-manager` (clears preferences, `hasCompletedOnboarding` and
   the seeded `NSStatusItem Preferred Position` values).
 - [ ] Remove Frost's Accessibility and Screen Recording grants in System Settings → Privacy & Security (or
@@ -164,10 +163,9 @@ For each item, record: environment (model / displays / macOS version) and result
   first click looks off")**: relaunch Frost (after an update or reinstall, with and without the image cache), wait a
   couple of seconds, then click the snowflake: the panel appears right away and plays the same smooth drop-down as on
   the second and third click, with no delay, stutter, flash or resize; nothing appears on screen at launch (the panel
-  is prepared invisibly, log `warm-up: panel rendered off view`). VM method: Debug build with
-  `FROST_TEST_FRAME_PROBE=1`; each open logs `frame-probe frostbar-open-<n>`: `frostbar-open-1` has the same
-  `firstFrame` (~10–20 ms) as later opens and no hitch during the animation (`at=` entries below ~250 ms), see
-  "Verification techniques" in `docs/testing-vm.md`.
+  is prepared invisibly, log `warm-up: panel rendered off view`). Method: a debug build with
+  `MENUBAR_MANAGER_TEST_FRAME_PROBE=1` (`testing.md`); each open logs `frame-probe frostbar-open-<n>`: `frostbar-open-1` has the same
+  `firstFrame` (~10–20 ms) as later opens and no hitch during the animation (`at=` entries below ~250 ms).
 - [ ] Items are laid out in a grid (at most about 5 regular items per row; wide text items take their own width and wrap
   naturally; rows are left-aligned); hover highlights an item and the name bar at the bottom shows the app name (the
   item count when nothing is hovered); hovering doesn't resize the panel; with more items than fit the screen height,
@@ -192,13 +190,11 @@ For each item, record: environment (model / displays / macOS version) and result
   item lingers while it rests there. Move the pointer away: about 0.75 s later the item moves back while the pointer
   stays where it is, with no flash over the menu bar (log `⌘-drag … pointer away N ms`, ~60–90 ms in the VM, hidden
   throughout). Same for layout editor drops and new-item placement. After every move, including quitting during a
-  linger, the pointer is visible. VM evidence: `guest-cursor-probe.swift forward` with `screencapture -v -C`.
+  linger, the pointer is visible. `screencapture -v -C` records the pointer.
 - [ ] **A click on the menu bar as the item moves back (known issue: "an item ended up in the wrong slot")**: forward
   a menu item from Hidden, close its menu with a click on the desktop and click the menu bar right as the item moves
-  back, on empty space, on the snowflake, on the moved item's spot and on another item's menu (VM:
-  `guest-moveback-click lift <id> <x> <y>` clicks the moment the move back lifts the item, `away … <delayMs>` sweeps
-  the timing around 750–950 ms). The item always ends up in its exact slot (`guest-sections` before and after lists
-  the same order). A menu the click opened stays open: the move back waits for it (log `waiting for the open menu to
+  back, on empty space, on the snowflake, on the moved item's spot and on another item's menu (the move back
+  starts about 750–950 ms after the pointer leaves the item). The item always ends up in its exact slot. A menu the click opened stays open: the move back waits for it (log `waiting for the open menu to
   close before the next ⌘-drag`) and happens once it closes; before, the ⌘-drag closed it about 0.4 s after it opened
   and needed a second attempt. A ⌘-drag the click cut short that didn't take effect is retried without using up the
   retries (log `was cut short by the user's mouse button and didn't take effect`, then `attempt 2`); if the anchor
@@ -234,15 +230,15 @@ For each item, record: environment (model / displays / macOS version) and result
 - [ ] **No menu bar flicker (user report: "the menu bar keeps flickering after clicking the snowflake")**: with a
   colorful / gradient wallpaper (not black: nothing is visible on black), open the Frost Bar for 10 s and watch the
   menu bar above the panel and left of the snowflake: no once-per-second brightening / darkening, color shift or glyph
-  jitter. VM method: see "Verification techniques" in `docs/testing-vm.md` (the VNC framebuffer is authoritative).
+  jitter.
 - [ ] **Away**: with the panel open, lock the screen or let the displays sleep: the panel closes (log
   `user away: closing the Icon Bar`); clicking the snowflake on the lock screen (if shown) doesn't open it; after
   unlocking it opens normally.
 - [ ] **Click while another move runs**: launch a new menu bar app (its item lands in Always Hidden and Frost moves it
-  to Hidden, see `vm-fake-items.sh`), and right away click an item in the Frost Bar: the click is forwarded once the
+  to Hidden, for example FakeItemsB), and right away click an item in the Frost Bar: the click is forwarded once the
   placement finishes (log `activation waits for another move to finish`), not dropped.
-- [ ] **New items while the panel is open**: launch an app that adds several new items (in the VM, forget some
-  FakeItems extras and `vm-fake-items.sh launch A 6`) and open the Frost Bar while Frost places them: the panel stays
+- [ ] **New items while the panel is open**: launch an app that adds several new items (FakeItems with
+  `FAKEITEMS_EXTRA=6`, after making macOS forget its icons) and open the Frost Bar while Frost places them: the panel stays
   open (Frost's own ⌘-drag events don't count as outside clicks), placement stops after the current item (log
   `stopped placing new items (the Frost Bar is open)`) and continues once the panel closes.
 - [ ] **Cache first after relaunch**: with an image cache present, relaunch Frost and open the Frost Bar: the panel
@@ -282,8 +278,8 @@ For each item, record: environment (model / displays / macOS version) and result
   held (drag-select): no Esc and no toggle click while it is held (log `deferring the outside-click fallback`); the
   popover closes right after release. Then forward it again and close it by opening another app's menu bar menu:
   that menu stays open (it is not closed by the toggle click); the popover closes after that menu closes.
-- [ ] **Popover with cooperative activation** (the app only calls `NSApp.activate()`; in the VM,
-  `scripts/vm/vm-fake-items.sh launch A 0 polite`): after opening it through the Frost Bar, the app becomes frontmost
+- [ ] **Popover with cooperative activation** (the app only calls `NSApp.activate()`; FakeItems with
+  `FAKEITEMS_POLITE=1`): after opening it through the Frost Bar, the app becomes frontmost
   (activation hand-off: Frost activates itself on the Frost Bar click and, after detecting a non-menu popup, hands off
   to the app with `yieldActivation(to:)` + `activate(from:)`), and clicking outside closes the popover within about
   0.5 s and moves the item back. If the hand-off is skipped or fails, the fallback closes it: when the app is not
@@ -336,7 +332,7 @@ For each item, record: environment (model / displays / macOS version) and result
   tab ends up shown cleanly). A notice appearing in a tab (Behavior's Accessibility notice) grows the window too. With System Settings → Accessibility → Display → Reduce motion on, switching is
   instant. The window title follows the selected tab. Returning to Layout expands the menu bar only after the fade.
 - [ ] **First switch to Layout after a launch (known issue: "a ~0.25 s stall")**: delete the image cache, launch with
-  `FROST_TEST_FRAME_PROBE=1`, open Settings on About, wait a second and switch to Layout: `frame-probe tab-layout` shows
+  `MENUBAR_MANAGER_TEST_FRAME_PROBE=1`, open Settings on About, wait a second and switch to Layout: `frame-probe tab-layout` shows
   no hitch during the fade (no `at=` entry below ~300 ms; the Layout tab was built off screen ~0.4 s after the window
   opened) and gaps of at most ~50 ms afterwards, while the editor fills in (`notes=editor@…,editing@…,settled@…,
   owners@…,captured@…`). Measured in the VM (4 fresh launches each): 84–201 ms of hitches with gaps up to 68 ms
@@ -378,8 +374,8 @@ For each item, record: environment (model / displays / macOS version) and result
 
 Background: every status item has one window on each display's menu bar; the **real window** (titled with its
 autosave name) is on the display with the **active menu bar**, and swaps places with the replica when another display
-is clicked / focused. Frost manages the display with the active menu bar (`MenuBarDisplayResolver`; measurements in
-the "Multiple displays" section of `docs/macos-behavior.md`). This has been verified in the VM with virtual
+is clicked / focused. Frost manages the display with the active menu bar (`MenuBarDisplayResolver`; measured by
+Frost's authors on macOS 26). This has been verified in the VM with virtual
 displays (same 30 pt height; right / left / very wide left / below); on a real Mac the two menu bars have different
 heights (39 / 30 pt), which takes the height-based path, so what needs verifying is "follows the active menu bar" and
 how click forwarding behaves on the external display.
@@ -387,8 +383,6 @@ how click forwarding behaves on the external display.
 Preparation: connect the external display, note the arrangement and each display's resolution in System Settings →
 Displays → Arrange; leave "Displays have separate Spaces" at its default (on). Logs:
 `/usr/bin/log stream --info --predicate 'subsystem == "dev.lubelski.menubar-manager"' --style compact | grep -E 'managing|icon moved|could not be told|captured|replica'`.
-Window list (read-only): `swift scripts/vm/dump-status-windows.swift --all` (columns: y, then x, width, height,
-on-screen, windowID, title; real windows are titled with their autosave name, replicas with a bundle ID or nothing).
 
 - [ ] **External display on the right, built-in display active**: click the snowflake on the built-in display → the
   Frost Bar opens below the built-in snowflake with the same number of items as with the external display unplugged,
@@ -398,7 +392,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
 - [ ] **Click the snowflake on the external display**: log `the Frost icon moved from display <built-in> to
   <external>`, `managing the menu bar of display <external>`; the panel opens **below the external display's
   snowflake** (right edge aligned with the snowflake, top edge at the bottom of the external menu bar), with the same
-  content as the previous step. `dump --all`: the `FrostIcon` row is now within the external display's x range.
+  content as the previous step.
   **It must open on the first click** (seen on a real Mac: the first click only switched the active menu bar): log
   `mouse down on a Frost icon replica …`; if the system doesn't deliver the click to the button, after about 0.3 s
   `click on the Frost icon replica on display <external> did not reach the button; handling it`, and the panel opens
@@ -407,7 +401,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
   right click (menu) / ⌥-click, clicking by hand (not synthesized events).
 - [ ] **Click forwarding on the external display**: click a third-party app's menu item in the panel: the item moves
   to the right of the external snowflake and its menu opens on the **external** display; after closing, the item
-  returns to the Hidden section (back to a negative x in `dump --all`). Also try popover items (Focus / Battery) and
+  returns to the Hidden section. Also try popover items (Focus / Battery) and
   closing by clicking outside.
 - [ ] **Switch back to the built-in display**: click a window on the built-in display → log
   `moved from <external> to <built-in>`; open the Frost Bar from the built-in display again, and the content is
@@ -423,8 +417,8 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
 - [ ] **Hot-plugging**: unplug the external display with the panel open → the panel closes; unplug it while it has the
   active menu bar → the log switches back to the built-in display, and the Frost Bar works normally;
   everything works again after reconnecting.
-- [ ] **First click after connecting a display**: connect the external display (in the VM: start
-  `guest-virtual-display`) and click its snowflake right away (within 2 s): the first click works (log `display
+- [ ] **First click after connecting a display**: connect the external display (or start
+  the virtual display in `testing.md`) and click its snowflake right away (within 2 s): the first click works (log `display
   configuration changed`, then `mouse down on a Frost icon replica`).
 - [ ] **Mirroring** (Displays → Mirror): there is only one menu bar, and behavior is the same as with a single display.
 
@@ -440,7 +434,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
 - [ ] Force-quit Frost (`kill -9`) and relaunch: the layout is kept, with no leftover blank separators.
 - [ ] **Icons keep their sections** (Settings → Behavior → **Keep icons in their sections**, on by default): put a
   third-party item in Hidden, quit its app and make it come back in Always Hidden (in the VM: quit FakeItems,
-  `defaults delete dev.frost.FakeItems "NSStatusItem Preferred Position FIMenuA"`, relaunch it). Within a few seconds
+  `defaults delete dev.lubelski.menubar-manager.FakeItems "NSStatusItem Preferred Position FIMenuA"`, relaunch it). Within a few seconds
   Frost moves it back to Hidden (log `moved … back to hidden: its app re-added it elsewhere`); the same happens when
   Frost itself is launched after the app. Then ⌘-drag the item into Visible yourself (expand first) and collapse: the
   move is kept, not reverted (log `remembering … in visible: moved by the user from hidden`), and the next relaunch of
@@ -469,8 +463,7 @@ on-screen, windowID, title; real windows are titled with their autosave name, re
 
 ### 9.1 Accessibility only (no Screen Recording)
 
-VM: `scripts/vm/vm-grant-tcc.sh --revoke screen`, then relaunch Frost (`vm-run.sh`); `--grant screen` restores it.
-Evidence goes under `build/vm-shots/no-screen-recording/`.
+Run `tccutil reset ScreenCapture dev.lubelski.menubar-manager`, then relaunch the app.
 
 - [ ] The Frost Bar opens and shows a tile for every hidden icon:
   the owning app's icon, an SF Symbol for system items (Spotlight, Control Center modules), the text of text items on
@@ -497,8 +490,9 @@ Evidence goes under `build/vm-shots/no-screen-recording/`.
 
 ## 10. Automatic updates (Sparkle)
 
-Verify in the VM with two release builds that have different version numbers (`scripts/release/release.sh`); for a
-local update feed, see "Testing an update in the VM" in `docs/releasing.md`.
+Verify with two release builds that have different version numbers and a local feed: build each with
+`scripts/bundle.sh`, with `MENUBAR_MANAGER_VERSION`, `MENUBAR_MANAGER_FEED_URL` and a throwaway key's
+`MENUBAR_MANAGER_PUBLIC_KEY` set.
 
 - [ ] **Automatically check for updates** in Settings → About is on by default; after turning it off,
   `defaults read dev.lubelski.menubar-manager SUEnableAutomaticChecks` is 0, and it is still off after a relaunch.
@@ -511,7 +505,7 @@ local update feed, see "Testing an update in the VM" in `docs/releasing.md`.
   to the front (log `Frost icon clicked while a Sparkle alert is up`) instead of doing nothing. A scheduled check with
   the same feed (`SULastCheckTime` older than the interval, then relaunch) fails silently: no alert. Reset with
   `defaults delete dev.lubelski.menubar-manager SUFeedURL`.
-- [ ] When a new version is available, the update window appears (release notes come from CHANGELOG.md); install the
+- [ ] When a new version is available, the update window appears; install the
   update → download, verification, and after "Install and Relaunch" Frost relaunches with the new version (version
   number on the About tab), **Accessibility and Screen Recording grants are still valid**, and the layout is kept.
 - [ ] **Gentle reminder** (scheduled check while Frost is not in front): with a newer version on the local feed,
@@ -528,9 +522,9 @@ local update feed, see "Testing an update in the VM" in `docs/releasing.md`.
 
 ## 11. macOS 27 (the accessibility backend)
 
-In the macOS 27 VM (`testing-vm.md`, "macOS 27 VM"), with several third-party icons running (FakeItems +
+With several third-party icons running (FakeItems +
 FakeItems Demo). Compare the menu bar with Frost quit and with Frost running: on 27 there are no per-item windows, so
-compare the menu bar extras' AX frames and the pixels of the bar (`testing-vm.md`, "Verification techniques").
+compare the menu bar extras' AX frames and the pixels of the bar (`testing.md`, "What counts as proof").
 
 - [ ] Launch: the log says `managing the menu bar of display …`; the snowflake appears left of the system's items and
   **both divider pairs align with the arranged section boundaries**, after narrow placement and positive own-item
@@ -553,15 +547,15 @@ compare the menu bar extras' AX frames and the pixels of the bar (`testing-vm.md
   menu bar reports`), and the band keeps it after closing and reopening the editor and after relaunching Frost.
 - [ ] A drop into an empty band is not reported as a failure when the icon did move (the destination is one of Frost's
   own dividers, an invisible 8 pt line: "on the divider's hidden side" counts as reached).
-- [ ] **A new app's icons go to Hidden**: launch an app whose icons the bar never had (`vm-fake-items.sh launch B` on a
-  VM where FakeItemsB never ran): the bar reveals once (log `checking 2 item(s) that appeared (2 new)`), each icon is
+- [ ] **A new app's icons go to Hidden**: launch an app whose icons the bar never had (FakeItemsB on a
+  Mac where it never ran): the bar reveals once (log `checking 2 item(s) that appeared (2 new)`), each icon is
   ⌘-dragged out of the Always Hidden band (`new item … goes in hidden: moved out of alwaysHidden`), the collapsed
   framebuffer doesn't draw them and the Frost Bar lists them under Hidden. Relaunching the app then logs `(0 new)` and
   moves nothing. After an upgrade from 0.4.2, the first launch logs `new icons are placed from now on: N icon(s) count
   as seen` and moves nothing; the next launch doesn't log it again.
 - [ ] **Relaunched icons go back into their arranged sections** (Behavior → Keep icons in their sections on): arrange
   one FakeItems icon in Visible, one in Hidden and one in Always Hidden, close the editor, then quit and relaunch
-  FakeItems (`vm-fake-items.sh quit`, `launch A`). About 1.5 s after the icons reappear the bar reveals once
+  FakeItems. About 1.5 s after the icons reappear the bar reveals once
   (log: `checking … arranged item(s) that appeared`), every icon the system put in another band is ⌘-dragged back
   (`moved … back to <section> …: its app re-added it …`), and the bar collapses. In the collapsed framebuffer the
   Visible icon is drawn, the Hidden and Always Hidden ones are not; the Frost Bar lists the Hidden one and ⌥ the
@@ -578,8 +572,8 @@ compare the menu bar extras' AX frames and the pixels of the bar (`testing-vm.md
 ## 12. A macOS version without a backend (notice only)
 
 For any macOS version Frost has no backend for (`PlatformSupport.backend` returns `.noticeOnly`: everything that is
-not 26 or 27 until it has been measured). Exercise it in the macOS 26 VM with
-`make vm-run FROST_ENV="FROST_TEST_UNSUPPORTED_OS=1"` (Debug builds).
+not 26 or 27 until it has been measured). Exercise it with a
+debug build and `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`).
 
 - [ ] Launch: the log says `macOS <version> isn't supported: leaving the menu bar alone (snowflake only)` once; there
   are no `managing the menu bar` / Frost Bar warm-up lines.
@@ -595,8 +589,7 @@ not 26 or 27 until it has been measured). Exercise it in the macOS 26 VM with
   a release that supports this macOS still runs onboarding.
 - [ ] Check for Updates… (menu and About) works, and so do automatic checks.
 - [ ] Upgrade: install the previous release first, launch it so it creates its separators, quit, then install this
-  build over it: the separators are gone, the icons are in the same order as with Frost quit, no crash
-  (`vm-crash-check.sh`). Their saved `NSStatusItem Preferred Position` values stay in the defaults.
+  build over it: the separators are gone, the icons are in the same order as with Frost quit, no crash. Their saved `NSStatusItem Preferred Position` values stay in the defaults.
 - [ ] English and Simplified Chinese, Light and Dark Mode.
 
 ## Known limitations
