@@ -72,6 +72,9 @@ public final class MenuBarItemScanner {
     /// tell Frost where its own icon and dividers are). Injected by the app layer.
     @ObservationIgnored public var ownItems: () -> [AXMenuBarInventory.OwnItem] = { [] }
 
+    /// Called after every Accessibility read, whether or not `items` changed.
+    @ObservationIgnored public var didRead: () -> Void = {}
+
     @ObservationIgnored private var runningAppsObservation: NSKeyValueObservation?
     /// How often `start`'s watch looks for status item windows that appeared or went away while no app launched or
     /// quit: an app re-adding its item (hiding and showing it, e.g. an icon that blinks for unread messages) creates a
@@ -270,6 +273,7 @@ public final class MenuBarItemScanner {
         // On macOS 27, `scan.windows` always includes Frost's own items, so empty `axItems` (e.g. restricted
         // System & App Protection Override on 27.3+) must report `.noWindows` rather than `.ok` with 0 icons.
         publish(scan.windows, status: scan.scanStatus)
+        didRead()
         #if DEBUG
         // The item list is what every later decision is based on, and on 27 it exists only here (no window list to
         // cross-check against); log it when it changes.

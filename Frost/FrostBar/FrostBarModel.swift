@@ -51,7 +51,7 @@ final class FrostBarModel {
     /// The panel shows the user's Hidden section, plus Always Hidden on Option-click. On macOS 27 the
     /// arrangement is persisted independently of transient AX geometry, just as it is in the layout editor.
     var layout: MenuBarLayout {
-        frozenLayout ?? app.layout
+        frozenLayout ?? app.arrangedLayout
     }
 
     var phase: FrostBarState.Phase {

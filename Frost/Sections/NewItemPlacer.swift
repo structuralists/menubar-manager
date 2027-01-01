@@ -487,6 +487,9 @@ final class NewItemPlacer {
         return store.keeper.memory[identity]
     }
 
+    /// Every remembered section (`UnreportedItems`).
+    var rememberedSections: [ItemIdentity: MenuBarSection] { store.keeper.memory }
+
     /// Whether anything has been arranged yet (`rememberedSection` returns nil for everything until the user drags
     /// an icon, or a macOS 26 run recorded sections).
     var hasRememberedSections: Bool { !store.keeper.memory.isEmpty }
