@@ -122,7 +122,7 @@ struct LayoutEditorContent: View {
 
     /// Footer, one line each, never swapped in place: offers Screen Recording while tiles show app icons (until the user
     /// closes that), notes the off-screen icons (once their count is stable, see `ObscuredNoteGate`), and always shows
-    /// the tip.
+    /// the note about locked icons.
     @ViewBuilder private var footer: some View {
         let offscreen = state.obscuredNoteCount
         VStack(spacing: 8) {
@@ -143,9 +143,9 @@ struct LayoutEditorContent: View {
                 .transition(.opacity)
             }
             Label {
-                Text("You can also ⌘-drag icons right in the menu bar. Icons with a lock are fixed by the system.")
+                Text("Icons with a lock are fixed by the system.")
             } icon: {
-                Image(systemName: "lightbulb")
+                Image(systemName: "lock")
             }
             // The sections are what the user arranged, and the bar itself decides how many icons fit.
             Label {
