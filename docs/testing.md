@@ -86,5 +86,4 @@ open --env MENUBAR_MANAGER_TEST_FRAME_PROBE=1 "$app"
 | Variable | Effect |
 | --- | --- |
 | `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` | behaves as on a macOS version the app does not know: only its own icon, with a notice |
-| `MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS=1` | drops the click macOS delivers again after a click on the app's icon on another display, so that the fallback (`ReplicaClickDetector`) is used |
 | `MENUBAR_MANAGER_TEST_FRAME_PROBE=1` | logs the frame timing of settings tab switches and of the bar opening (`frame-probe …`, see `FrameProbe`) |

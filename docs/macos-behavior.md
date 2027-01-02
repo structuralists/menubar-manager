@@ -3,8 +3,10 @@
 What Frost's authors measured on macOS 27. Code and `AGENTS.md` refer to sections by name. `frost-test-27` was their
 virtual machine.
 
-Their measurements of macOS 26 are no longer here. Comments in the code for macOS 26 still name sections of them, such as
-"Task 11" and "Multiple displays", until that code goes too. To read them: `git show 951f3fb:docs/macos-behavior.md`.
+Their code and measurements for macOS 26 are no longer here. To read the measurements:
+`git show 951f3fb:docs/macos-behavior.md`. The sections below are kept as they were measured, so they name parts of the
+app that are gone: moves are no longer ⌘-drags but changes to the system's order table (`MenuBarOrderTable`), so nothing
+here about dragging or hiding the pointer describes the app today.
 
 ## macOS 27
 
@@ -142,23 +144,3 @@ after the band's last icon, verified by the order the bar reports, and remembers
 didn't draw them, and the Frost Bar listed them under Hidden. Relaunching that app afterwards logged `(0 new)` and
 moved nothing (the system restored their slots, as for the relaunch above). An upgrade from 0.4.2 completed the seen set
 with the 13 icons present (`new icons are placed from now on: 13 icon(s) count as seen`) and moved nothing.
-
-## Hiding the pointer during synthesized events
-
-Measured on macOS 26 only. The code that relies on it (`CursorConcealment`) also runs on macOS 27.
-
-Measured with a probe program (`screencapture -C` stills and `screencapture -v -C` video, which
-draw the pointer only while it is visible):
-
-- `CGDisplayHideCursor` from an accessory process that is not active returns success but **does nothing**: the pointer
-  stays visible.
-- After setting the private connection property `SetsCursorInBackground` (`CGSSetConnectionProperty(cid, cid,
-  "SetsCursorInBackground", kCFBooleanTrue)`, what Ice does), the same call hides the pointer although the process is
-  not active; it stays hidden while it is warped and while synthesized HID / session mouse events (a ⌘-drag's
-  mouse-down / mouse-up) move it, and `CGDisplayShowCursor` brings it back at the new position. The hide count is
-  per connection; it ends with the process.
-- A ⌘-drag with the pointer hidden moves items exactly as before (lift 13–31 ms, release 37–61 ms).
-- Before: a forward showed the pointer over the snowflake (~50 ms) and then back on the tile (a right click went to
-  the item and back to the tile a second time); a move back after the linger showed it over the snowflake for ~60 ms.
-  After (`CursorDisposition`): a forward hides it from the mouse-down until the item has landed and shows it on the
-  item (one jump, tile → item); a move back hides it and puts it back after 63–84 ms, with no visible frame away.
