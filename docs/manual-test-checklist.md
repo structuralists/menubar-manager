@@ -332,7 +332,7 @@ For each item, record: environment (model / displays / macOS version) and result
   weight, and is vertically centered in both light and dark menu bars; it doesn't animate on expand / collapse.
 - [ ] Behavior tab: **Keep icons in their sections** and **Launch at login** work; an inline error appears if enabling
   launch at login fails.
-- [ ] Layout footer: the Screen Recording notice, the "N icons are off-screen" note and the ⌘-drag tip are separate
+- [ ] Layout footer: the Screen Recording notice, the "N icons are off-screen" note and the lock note are separate
   lines that can all show at once and never overlap or cross-fade into each other. The off-screen note appears only
   after the count has stayed above zero for about 5 s and leaves 10 s after it dropped to zero: with FakeItems'
   `live` mode (an icon hidden 4 s of every 20 s) the footer and the window height stay still for minutes.

@@ -463,16 +463,6 @@
         }
       }
     },
-    "Hiding and showing icons doesn’t require any permissions." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "隐藏与显示图标不需要任何权限。"
-          }
-        }
-      }
-    },
     "Icon Bar" : {
       "comment" : "Display mode\nAccessibility label of the Icon Bar panel",
       "localizations" : {
@@ -1234,12 +1224,12 @@
         }
       }
     },
-    "You can also ⌘-drag icons right in the menu bar. Icons with a lock are fixed by the system." : {
+    "Icons with a lock are fixed by the system." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "也可以按住 ⌘ 直接在菜单栏中拖动图标；带锁的图标由系统固定。"
+            "value" : "带锁的图标由系统固定。"
           }
         }
       }

@@ -71,8 +71,6 @@ struct AboutView: View {
             }
         } header: {
             Text("Permissions")
-        } footer: {
-            Text("Hiding and showing icons doesn’t require any permissions.")
         }
     }
 
