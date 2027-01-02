@@ -1,9 +1,8 @@
 import CoreGraphics
 
-/// Lifts one item's glyph out of a capture of the menu bar strip — the way macOS 27 has to capture icons.
+/// Lifts one item's glyph out of a capture of the menu bar strip.
 ///
-/// On macOS 26 every status item is its own window, so a capture of that window contains the glyph on a *transparent*
-/// background and can be used as it is. macOS 27 has no per-item windows (and `MenuBarAgent`'s own window is not
+/// On macOS 27 there are no per-item windows to capture (and `MenuBarAgent`'s own window is not
 /// shareable: `SCShareableContent` lists none of its windows), so the only thing that can be captured is the display's
 /// menu bar strip, which is **opaque**: the wallpaper shows through the bar's translucent material.
 ///
@@ -12,8 +11,8 @@ import CoreGraphics
 /// to ~190. So the background is estimated per column (interpolating between the crop's top and bottom margins, which
 /// the glyph doesn't reach) and subtracted; what is left is the glyph, with its colour, on alpha.
 ///
-/// The result is deliberately *the same shape* as a macOS 26 per-item capture, so everything downstream — glyph tone,
-/// style, mask, tile widths, the disk cache — is untouched.
+/// The result is the glyph on a transparent background, which glyph tone, style, mask, tile widths and the disk cache
+/// work with.
 public enum StripGlyphExtraction {
     /// Rows at the top and bottom of a crop used to estimate the background. The bar is 24–30 pt tall and glyphs sit
     /// in its middle, so the outermost rows are background.

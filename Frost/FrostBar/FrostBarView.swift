@@ -10,7 +10,7 @@ struct FrostBarState {
         case loading
         /// Accessibility isn't granted (or was revoked while the panel was open).
         case needsPermission
-        /// `scanner.status == .noWindows` or Frost's separator is missing: say so explicitly instead of silently
+        /// `scanner.status == .noWindows` or Frost's dividers are missing: say so explicitly instead of silently
         /// showing an empty panel.
         case unreadable
         /// Scanning works, but the sections to show really have no icons.
@@ -18,9 +18,6 @@ struct FrostBarState {
         case ready
     }
 
-    /// Whether the footer may say how many icons are shown. macOS 27 can't tell which icons the bar draws
-    /// (`AXSectionAssigner`), so the panel shows icons without ever counting them as "hidden".
-    var showsItemCount: Bool = true
     var phase: Phase
     /// The Always Hidden section (left to right, below the Hidden section) when opened with Option, empty otherwise.
     var alwaysHidden: [MenuBarItem]
@@ -97,7 +94,7 @@ enum FrostBarMetrics {
     /// The top margin only leaves the gap to the menu bar: the window's top edge sits exactly at the menu bar's bottom
     /// edge so no shadow is drawn into the menu bar (on real GPUs that is a visible dark band). Clipping the top shadow is therefore intentional.
     static let topInset: CGFloat = PanelPlacement.defaultGap
-    /// Panel corner radius (matches macOS 26 menus / popovers).
+    /// Panel corner radius (matches the system's menus / popovers).
     static let cornerRadius: CGFloat = 20
     /// Distance from the grid to the panel edge; tile corner radius = panel corner radius - padding (concentric).
     static let padding: CGFloat = 8
@@ -352,7 +349,7 @@ struct FrostBarContent: View {
 
     /// The click to forward for a tile's button action: the event's own mouse button (on a real Mac a right or
     /// two-finger click can trigger the SwiftUI button action directly, so the button must come from the event, not be
-    /// assumed), ⌥ adds Option, ⌃ makes it a right click. Keyboard / VoiceOver presses forward a plain click.
+    /// assumed), ⌃ makes it a right click. Keyboard / VoiceOver presses forward a plain click.
     private static func forwardedClick(for event: NSEvent?) -> ForwardedClick {
         let flags = event?.modifierFlags ?? []
         let button: ForwardedClick.Button = switch event?.type {
@@ -360,14 +357,13 @@ struct FrostBarContent: View {
         case .otherMouseDown, .otherMouseUp, .otherMouseDragged: .other
         default: .left
         }
-        return ForwardedClick.kind(button: button, control: flags.contains(.control), option: flags.contains(.option))
-            ?? .primary
+        return ForwardedClick.kind(button: button, control: flags.contains(.control)) ?? .primary
     }
 
     // MARK: Footer
 
-    /// Bottom row of the panel: the hovered icon's app name, otherwise the icon count. Fixed height and width, so
-    /// hovering never resizes the panel.
+    /// Bottom row of the panel: the hovered icon's app name, otherwise what the panel shows. Without a count: the
+    /// system doesn't say which icons the menu bar draws. Fixed height and width, so hovering never resizes the panel.
     private var footer: some View {
         let name = hovered.flatMap { state.names[$0] }
         return VStack(spacing: 0) {
@@ -383,12 +379,9 @@ struct FrostBarContent: View {
                         .transition(.opacity)
                         .id(name)
                 } else {
-                    Text(summary)
+                    Text("Menu bar icons")
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        // The count changes with the Always Hidden section while the footer moves: swap the text
-                        // as it moves (a cross-fade shows the new text at the end position early).
-                        .contentTransition(.identity)
                         .transition(.opacity)
                 }
             }
@@ -400,16 +393,6 @@ struct FrostBarContent: View {
         .frame(height: FrostBarMetrics.footerHeight)
         .animation(.easeOut(duration: 0.12), value: name)
         .allowsHitTesting(false)
-    }
-
-    private var summary: String {
-        // macOS 27: without Screen Recording Frost can't tell which icons the bar draws, so the panel lists them
-        // without claiming how many of them are hidden.
-        guard state.showsItemCount else { return String(localized: "Menu bar icons") }
-        let hidden = state.hidden.count, always = state.alwaysHidden.count
-        if always == 0 { return String(localized: "\(hidden) hidden icons") }
-        if hidden == 0 { return String(localized: "\(always) always-hidden icons") }
-        return String(localized: "\(hidden) hidden · \(always) always hidden")
     }
 }
 

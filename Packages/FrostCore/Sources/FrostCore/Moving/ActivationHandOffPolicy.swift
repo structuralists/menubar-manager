@@ -4,7 +4,7 @@ import Foundation
 /// Decisions for handing activation off during click forwarding (macOS 14+ cooperative activation).
 ///
 /// Problem: the user clicks Frost's non-activating panel (Frost Bar), then Frost clicks the target item with synthetic
-/// events / AXPress. The system doesn't treat that click as the user's intent toward the target app, so the target
+/// events. The system doesn't treat that click as the user's intent toward the target app, so the target
 /// app's cooperative `NSApp.activate()` (without `ignoringOtherApps`) is refused; it never becomes the frontmost app,
 /// so its transient popover never gets "app resigned active" and doesn't close on an outside click.
 ///
@@ -66,9 +66,9 @@ public enum ActivationHandOffPolicy {
         frontmostPID == ownPID
     }
 
-    /// Apple system items: same prefix as `ItemClicker`'s HID click check.
+    /// Apple's own items.
     public static func isSystemItem(bundleID: String?) -> Bool {
-        bundleID?.hasPrefix(ItemClicker.systemBundleIDPrefix) ?? false
+        bundleID?.hasPrefix("com.apple.") ?? false
     }
 
     public enum HandBack: Equatable, Sendable {

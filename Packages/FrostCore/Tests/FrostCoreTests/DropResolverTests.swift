@@ -4,8 +4,9 @@ import CoreGraphics
 
 @Suite struct DropResolverTests {
     func item(_ id: CGWindowID, movable: Bool = true) -> MenuBarItem {
-        MenuBarItem(windowID: id, frame: .zero, isOnScreen: true, windowTitle: movable ? "t\(id)" : "Clock",
-                    bundleID: movable ? "b\(id)" : "com.apple.controlcenter", pid: 1, axDescription: nil)
+        MenuBarItem(windowID: id, frame: .zero, isOnScreen: true, windowTitle: "",
+                    bundleID: movable ? "b\(id)" : "com.apple.controlcenter", pid: 1, axDescription: nil,
+                    axIdentifier: movable ? nil : SystemItemRules.clockIdentifier)
     }
     let controls = FrostControlWindows(icon: 100, hiddenSeparator: 101, alwaysHiddenSeparator: 102)
 

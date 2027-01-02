@@ -1,9 +1,8 @@
 import CoreGraphics
 
-/// The three sections on macOS 27, where they are what the *user arranged* rather than something read from the bar.
+/// The three sections: what the *user arranged*, not something read from the bar.
 ///
-/// On macOS 26 the sections come from where Frost's separators are (`SectionAssigner`). On 27 paired dividers are
-/// aligned with the user's arrangement, but collapsed geometry cannot establish the sections: an icon the bar
+/// Paired dividers are aligned with the user's arrangement, but collapsed geometry cannot establish the sections: an icon the bar
 /// isn't drawing keeps reporting an old frame, and Apple's `NSStatusItem.occlusionState` no longer reports
 /// whether an item is visible either. So the only thing Frost can honestly show is the arrangement it was told
 /// (`ItemMemoryStore`), and an icon it was never told about counts as **visible**: assuming it is hidden would be a
@@ -31,5 +30,17 @@ public enum ArrangedLayout {
             layout[remembered(item) ?? .visible, default: []].append(item)
         }
         return layout
+    }
+
+    /// Moves `id` to `index` in `section` (an index into the list with the moved item removed, consistent with
+    /// `InsertionIndex` / `DropResolver`). Returns the layout unchanged if the item isn't found.
+    public static func moving(_ id: CGWindowID, to section: MenuBarSection, at index: Int,
+                              in layout: MenuBarLayout) -> MenuBarLayout {
+        guard let item = layout.values.joined().first(where: { $0.windowID == id }) else { return layout }
+        var result = layout.mapValues { $0.filter { $0.windowID != id } }
+        var list = result[section, default: []]
+        list.insert(item, at: min(max(index, 0), list.count))
+        result[section] = list
+        return result
     }
 }

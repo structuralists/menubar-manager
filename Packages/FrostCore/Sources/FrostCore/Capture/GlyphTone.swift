@@ -14,7 +14,7 @@ public enum GlyphTone: String, Sendable, Codable {
 
 /// How a capture should be displayed on glass that adapts its brightness to the background.
 ///
-/// macOS 26 glass gets lighter / darker following the content behind it, so a white (or black) glyph captured for the
+/// Glass gets lighter / darker following the content behind it, so a white (or black) glyph captured for the
 /// menu bar appearance may land on glass of the same color. Monochrome glyphs (the vast majority of menu bar icons)
 /// become template images (`GlyphMask`) re-tinted with the foreground color, always following the glass's actual
 /// brightness. Colored icons are shown as is, and need a backing plate only when their outline is pure white / pure

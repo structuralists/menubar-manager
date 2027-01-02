@@ -37,7 +37,7 @@ import Testing
     private let defaults: UserDefaults
     private let names: OrderTableNames
     private let bar: Bar
-    private let mover = ItemMover(scanner: MenuBarItemScanner())
+    private let mover = ItemMover()
 
     init() throws {
         let suite = "ItemMoverOrderTableTests.\(UUID().uuidString)"
@@ -46,13 +46,12 @@ import Testing
         names = OrderTableNames(defaults: defaults)
         defaults.removePersistentDomain(forName: suite)
         let owner = try #require(MenuBarOrderTable.ownerNames(pid: getpid()).first)
-        let divider = FrostControlLocator.accessibilityHiddenTitle, pair = divider + FrostControlLocator.pairSuffix
+        let divider = OwnItemNames.hiddenDivider, pair = divider + OwnItemNames.pairSuffix
         bar = Bar(table: ["a": 100, "b": 200, "c": 300, "stale": 50, "status:\(owner)::\(divider)": 600,
                           "status:\(owner)::\(pair)": 550],
                   icons: ["a": 1, "b": 2, "c": 3,
                           "status:\(owner)::\(divider)": AXMenuBarInventory.ownWindowID(autosaveName: divider),
                           "status:\(owner)::\(pair)": AXMenuBarInventory.ownWindowID(autosaveName: pair)])
-        mover.mechanism = .directOnTarget
         mover.orderPoll = .milliseconds(1)
         mover.orderTableNames = names
         mover.axItems = { [bar] in bar.items }

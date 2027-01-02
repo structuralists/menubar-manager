@@ -5,8 +5,6 @@ import SwiftUI
 enum FrostBarError: Error {
     /// The layout editor is open: the menu bar is in editing mode, so no click forwarding.
     case editing
-    /// Frost's own control items can't be found.
-    case controlsMissing
     case itemNotFound
     /// The item is still off screen after moving it out (e.g. the Visible section is full, or it's under the notch):
     /// a click would open in the wrong place.
@@ -17,7 +15,7 @@ enum FrostBarError: Error {
 
 /// Frost Bar: a glass panel dropping down from the Frost icon that shows the Hidden section's icons in a grid (plus the
 /// Always Hidden section below it with ⌥). Clicking an icon temporarily moves the original into the Visible section,
-/// clicks it (a right / Control click forwards a right click, a ⌥-click a left click with Option), waits for its menu /
+/// clicks it (a right / Control click forwards a right click), waits for its menu /
 /// popover to close, lingers while the user is still using the item in the menu bar (`ForwardLinger`), then moves it
 /// back.
 ///
@@ -68,7 +66,6 @@ final class FrostBarController {
         model = FrostBarModel(app: app)
 
         let workspace = NSWorkspace.shared.notificationCenter
-        app.mover.milestone = { [weak self] label, instant in self?.forwardTrace?.mark(label, at: instant) }
         observers.append(workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil,
                                                queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -189,9 +186,6 @@ final class FrostBarController {
     private var openRequestedAt: ContinuousClock.Instant?
     /// When the panel of the current open went on screen (nil: closed, or still opening).
     private var shownAt: ContinuousClock.Instant?
-    /// The Frost icon's predicted right edge (x, the same in CG and AppKit) while it still slides into place after a
-    /// lingering item moved back for this open; the panel is anchored there until the slide is over.
-    var returnAnchorMaxX: CGFloat?
     private static let sectionFadeOut: TimeInterval = 0.1
 
     func open(showAlwaysHidden: Bool) {
@@ -238,14 +232,6 @@ final class FrostBarController {
             FrameProbe.note("cached(images=\(self.app.capturer.images.count))")
             #endif
             self.present()
-            if self.returnAnchorMaxX != nil {
-                // Presented while the icons still slide after the move back: wait for them to settle, then anchor to
-                // the icon's real frame.
-                await self.app.sections.waitForSettle()
-                self.returnAnchorMaxX = nil
-                guard self.isOpen, !Task.isCancelled else { return }
-                self.reposition(allowShrink: false)
-            }
         }
     }
 
@@ -258,7 +244,6 @@ final class FrostBarController {
             """)
         isOpen = false
         shownAt = nil
-        returnAnchorMaxX = nil
         openTask?.cancel()
         removeMonitors()
         if isPollingPermissions {
@@ -418,8 +403,7 @@ final class FrostBarController {
     ///
     /// Multiple displays: the icon window is the real window, always on the display with the active menu bar. Clicking
     /// the snowflake on a screen makes that screen's menu bar active (the real window has already moved there before
-    /// the click is handled; if the click never reaches the button, `SectionController` replays it, see
-    /// `ReplicaClickDetector`). So the panel opens below the clicked screen's snowflake, and forwarded menus open on
+    /// the click is handled). So the panel opens below the clicked screen's snowflake, and forwarded menus open on
     /// that screen too.
     private func reposition(allowShrink: Bool = true) {
         guard let panel, let hostingView else { return }
@@ -443,7 +427,7 @@ final class FrostBarController {
             if size != content { scheduleShrink() }
         }
         let frame = PanelPlacement.frame(size: size, inset: FrostBarMetrics.inset, topInset: FrostBarMetrics.topInset,
-                                         anchorMaxX: returnAnchorMaxX ?? iconFrame?.maxX ?? screen.visibleFrame.maxX,
+                                         anchorMaxX: iconFrame?.maxX ?? screen.visibleFrame.maxX,
                                          screenFrame: screen.frame, visibleFrame: screen.visibleFrame,
                                          menuBarHeight: menuBarHeight)
         guard panel.frame != frame else { return }
@@ -509,19 +493,16 @@ final class FrostBarController {
         removeMonitors()
         monitors.add(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown],
-            // Clicks in other apps (not Frost's own synthetic events: a new item placed meanwhile, see
-            // `NewItemPlacer`).
+            // Clicks in other apps (not the app's own forwarded click).
             global: { [weak self] event in
                 guard !SyntheticEvents.isPostedByFrost(event) else {
                     FrostLog.frostBar.debug("ignoring Menubar Manager's own synthetic mouse event")
                     return
                 }
-                // On macOS 27 the system owns the menu bar, so even the snowflake's mouse-down reaches the
-                // global monitor. Leave a plain left click to its action, as the local monitor does on 26;
-                // closing here would make the subsequent mouse-up open the panel again.
-                if let self, self.app.backend == .accessibility, event.type == .leftMouseDown,
-                   !event.modifierFlags.contains(.control),
-                   self.frostIconFrames.contains(where: { $0.contains(event.screenLocation) }) {
+                // The system owns the menu bar, so the icon's mouse-down reaches the global monitor. Leave a plain left click
+                // to its action: closing here would make the subsequent mouse-up open the panel again.
+                if let self, event.type == .leftMouseDown, !event.modifierFlags.contains(.control),
+                   self.app.sections.iconWindow?.frame.contains(event.screenLocation) == true {
                     return
                 }
                 self?.close(reason: "click outside (other app)")
@@ -553,13 +534,6 @@ final class FrostBarController {
         return layout[.hidden, default: []] + (model.showAlwaysHidden ? layout[.alwaysHidden, default: []] : [])
     }
 
-    /// The Frost icon's frame on each display (AppKit coordinates): the real window (on the active menu bar) plus
-    /// replicas on other displays.
-    private var frostIconFrames: [CGRect] {
-        let replicas = app.scanner.replicaIconFrames.values.map(ScreenCoordinates.appKitRect(fromCG:))
-        return (app.sections.iconWindow.map { [$0.frame] } ?? []) + replicas
-    }
-
     /// Reads the menu bar again (the Refresh button of an unreadable menu bar).
     private func refresh() {
         guard refreshTask == nil else { return }
@@ -567,7 +541,7 @@ final class FrostBarController {
         refreshTask = Task { [weak self] in
             guard let self else { return }
             self.app.permissions.refresh()
-            await self.app.scanner.refreshOwnership()
+            await self.app.scanner.refreshItems()
             // Let the refresh animation complete at least one full turn.
             try? await Task.sleep(for: .milliseconds(500))
             self.model.isRefreshing = false

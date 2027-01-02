@@ -44,7 +44,7 @@ final class FrostBarModel {
         isActive = active
     }
 
-    /// The panel shows the user's Hidden section, plus Always Hidden on Option-click. On macOS 27 the
+    /// The panel shows the user's Hidden section, plus Always Hidden on Option-click. The
     /// arrangement is persisted independently of transient AX geometry, just as it is in the layout editor.
     var layout: MenuBarLayout {
         app.arrangedLayout
@@ -59,7 +59,7 @@ final class FrostBarModel {
         case .ok:
             let layout = layout
             if layout.isEmpty { return .unreadable }
-            if app.backend == .accessibility, layout.values.allSatisfy(\.isEmpty) { return .unreadable }
+            if layout.values.allSatisfy(\.isEmpty) { return .unreadable }
             let count = layout[.hidden, default: []].count
                 + (showAlwaysHidden ? layout[.alwaysHidden, default: []].count : 0)
             return count == 0 ? .empty : .ready
@@ -93,8 +93,7 @@ final class FrostBarModel {
                 ?? FallbackLabelMetrics.tileWidth(for: item, label: labels[item.windowID])
             widths[item.windowID] = tileWidths.hold(item.windowID, width: current)
         }
-        return FrostBarState(showsItemCount: app.backend != .accessibility,
-                             phase: phase, alwaysHidden: alwaysHidden, hidden: hidden, images: images,
+        return FrostBarState(phase: phase, alwaysHidden: alwaysHidden, hidden: hidden, images: images,
                              imageSizes: sizes, contentWidths: widths, accessibilityLabels: accessibilityLabels,
                              fallbackLabels: labels,
                              styles: app.capturer.styles, templates: app.capturer.templates, names: names,

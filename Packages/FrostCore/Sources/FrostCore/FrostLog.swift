@@ -20,7 +20,7 @@ public enum FrostLog {
     public static let sections = Logger(subsystem: subsystem, category: "sections")
     /// Menu bar scanning, multi-display resolution.
     public static let scanner = Logger(subsystem: subsystem, category: "scanner")
-    /// ⌘-drag moves.
+    /// Moves through the order table.
     public static let mover = Logger(subsystem: subsystem, category: "mover")
     /// Icon capture and the disk cache.
     public static let capture = Logger(subsystem: subsystem, category: "capture")

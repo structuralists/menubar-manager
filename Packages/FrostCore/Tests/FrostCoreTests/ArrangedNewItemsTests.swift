@@ -3,14 +3,11 @@ import Foundation
 import Testing
 @testable import FrostCore
 
-/// macOS 27: which icons count as a new app's (`ItemMemoryStore.isNewOnArrangedBar`), driven through the launch path
-/// with data seeded exactly as 0.4.2 stored it on macOS 27: remembered sections (`itemSections.v2`, written by layout
-/// editor drops) and, only for a user who ran Frost on macOS 26 before, the seen icons (`knownItemIdentities.v2`);
-/// 0.4.2 on 27 never wrote the seen set itself. The first launch of a version that places new icons must treat none of
-/// the icons present then as new, and a second launch must change nothing.
+/// Which icons count as a new app's (`ItemMemoryStore.isNewOnArrangedBar`), driven through the launch path. The first
+/// launch must treat none of the icons present then as new, and a second launch must change nothing.
 @MainActor
-@Suite struct ArrangedNewItemsUpgradeTests {
-    let suiteName = "ArrangedNewItemsUpgradeTests-\(UUID().uuidString)"
+@Suite struct ArrangedNewItemsTests {
+    let suiteName = "ArrangedNewItemsTests-\(UUID().uuidString)"
     let defaults: UserDefaults
 
     init() {
@@ -26,15 +23,14 @@ import Testing
                     identityKey: key)
     }
 
-    /// One launch on 27: what `NewItemPlacer.evaluate` runs before a decision.
+    /// One launch: what `NewItemPlacer.evaluate` runs before a decision.
     private func launch(_ items: [MenuBarItem]) -> (store: ItemMemoryStore, seeded: Bool) {
         let store = ItemMemoryStore(defaults: defaults)
-        store.migrateIdentities(items)
         let seeded = store.seedArrangedBaseline(items)
         return (store, seeded)
     }
 
-    /// 0.4.2 on 27, arranged in the layout editor, never ran on 26: the seen set doesn't exist.
+    /// Some icons were arranged, and the seen set doesn't exist.
     @Test func iconsPresentAtTheFirstLaunchAreNotNew() {
         let sections = #"[{"bundleID":"com.example.vpn","key":"desc:VPN","section":"alwaysHidden"},"#
             + #"{"bundleID":"com.example.weather","key":"desc:Weather","section":"hidden"}]"#
@@ -59,9 +55,8 @@ import Testing
         #expect(current.allSatisfy { !second.store.isNewOnArrangedBar($0, among: current) })
     }
 
-    /// A user who ran Frost on macOS 26 before upgrading macOS: the seen set is the 26 one, missing every icon added
-    /// since. The first 27 launch adds them, so none of them is moved.
-    @Test func aSeenSetFromMacOS26IsCompletedNotTrusted() {
+    /// A seen set that misses icons is completed, so none of them is moved.
+    @Test func anIncompleteSeenSetIsCompleted() {
         defaults.set(Data(#"[{"bundleID":"com.example.weather","key":"desc:Weather"}]"#.utf8),
                      forKey: "knownItemIdentities.v2")
         let current = [item(1, "com.example.weather", "desc:Weather"), item(2, "com.example.added", "desc:Added")]

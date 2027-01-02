@@ -1,7 +1,7 @@
 import CoreGraphics
 import Darwin
 
-/// Icons the user arranged into a hidden section that macOS 27 currently doesn't report.
+/// Icons the user arranged into a hidden section that macOS currently doesn't report.
 ///
 /// A hidden icon can be missing from Accessibility altogether, so a list built only from the scan leaves it out. Frost
 /// knows it from the arrangement (`ItemMemoryStore`), which is enough to list it and find its saved picture. Only icons
@@ -33,7 +33,7 @@ public struct UnreportedItems: Sendable {
                       running: [String: pid_t], isEverythingDrawn: Bool = false) -> [MenuBarItem] {
         let reported = Set(items.compactMap(\.identity))
         let missing = sections.compactMap { identity, section -> MenuBarItem? in
-            guard section != .visible, !identity.isLegacy, !reported.contains(identity),
+            guard section != .visible, !reported.contains(identity),
                   let pid = running[identity.bundleID] else { return nil }
             let last = lastReported[identity]
             let id = AXMenuBarInventory.windowID(bundleID: identity.bundleID, identityKey: identity.key, pid: pid)

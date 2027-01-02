@@ -1,27 +1,26 @@
 import CoreGraphics
 
-/// macOS 27: puts an icon its app re-added (a relaunch) back into the section the user arranged it in, and gives a new
+/// Puts an icon its app re-added (a relaunch) back into the section the user arranged it in, and gives a new
 /// app's icon a section.
 ///
-/// On 27 the sections are the arrangement (`ArrangedLayout`), not something read from the bar, so an icon the system
+/// The sections are the arrangement (`ArrangedLayout`), not something read from the bar, so an icon the system
 /// re-adds somewhere else is still listed in its section while the bar draws it elsewhere: a Hidden icon that lands in
 /// the Visible band is drawn, a Visible one that lands at the far left (the first free slot of the trailing area, left
 /// of the Always Hidden divider) is never drawn and is not in the Frost Bar either. Where the bar really has an icon is
 /// only readable while every icon is drawn (`SectionController.revealingForMove`): then the order the bar reports
-/// relative to Frost's own items is reliable (the same order `ItemMover.isSatisfiedOn27` verifies a move with).
+/// relative to Frost's own items is reliable (the same order `ItemMover.hasArrived` verifies a move with).
 ///
-/// - **Checked once**: an icon is checked when its window first appears. On 27 window IDs are synthesized from the
+/// - **Checked once**: an icon is checked when its window first appears. Window IDs are synthesized from the
 ///   owner's bundle ID, identity key and pid (`AXMenuBarInventory`), so a relaunch is a new window; Frost's own launch
 ///   checks every icon once. After that only the user moves it (never fight the user).
 /// - **Remembered and new icons**: an icon the user never arranged counts as Visible wherever it is (`ArrangedLayout`)
 ///   and is left alone, unless it is a new app's (`isNew`): that one is remembered in the band the bar has it in,
-///   except the Always Hidden band (drawn nowhere, listed nowhere), from which it goes to Hidden, as on macOS 26
-///   (`NewItemPlacement`).
+///   except the Always Hidden band (drawn nowhere, listed nowhere), from which it goes to Hidden.
 /// - **Trust**: nothing is decided unless Frost's own items are in the order they are placed in,
 ///   `AH < AH.Pair < H < H.Pair < snowflake`; otherwise the bands can't be told apart.
 /// - **Ambiguity**: icons whose identity is unresolved or shared by several current icons wait (unchecked).
 public enum ArrangedSectionKeeper {
-    /// Frost's own items on 27 (window IDs synthesized from their autosave names, `AXMenuBarInventory.ownWindowID`).
+    /// Frost's own items (window IDs synthesized from their autosave names, `AXMenuBarInventory.ownWindowID`).
     public struct Dividers: Hashable, Sendable {
         public let alwaysHidden: CGWindowID
         public let alwaysHiddenPair: CGWindowID

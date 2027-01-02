@@ -13,9 +13,6 @@ struct OnboardingState: Equatable {
     /// (`PermissionsService.isScreenRecordingPromptPending`): the user hasn't decided yet, so the card waits instead of
     /// asking for a relaunch underneath the prompt.
     var screenRecordingPromptPending = false
-    /// Whether Screen Recording is worth offering here (`RunningOS.usesScreenRecording`): not on a macOS where Frost
-    /// cannot capture, where the card would promise images that never appear.
-    var usesScreenRecording = true
     /// macOS 27.3+: third-party Accessibility access is granted under Privacy & Security → System & App Protection
     /// Override rather than the assistive-only Accessibility pane.
     var usesSystemProtectionOverride = false
@@ -68,7 +65,6 @@ struct OnboardingRootView: View {
         var state = OnboardingState(accessibility: permissions.accessibility,
                                     screenRecording: permissions.screenRecording,
                                     screenRecordingRequested: permissions.screenRecordingRequested,
-                                    usesScreenRecording: RunningOS.usesScreenRecording,
                                     usesSystemProtectionOverride: RunningOS.usesSystemProtectionOverride)
         state.screenRecordingPromptPending = permissions.isScreenRecordingPromptPending
         return state
@@ -83,7 +79,7 @@ struct OnboardingView: View {
 
     /// Width of the whole window. Its height is the content's (`OnboardingWindowController`), including the
     /// transparent title bar area the header extends under, so nothing is clipped whatever the system's fonts and
-    /// metrics (macOS 27's are taller than 26's) or the notice shown.
+    /// metrics or the notice shown.
     static let width: CGFloat = 520
 
     /// Toggled once on appear so the snowflake plays a one-shot animation (no continuously running animations in
@@ -96,9 +92,7 @@ struct OnboardingView: View {
                 .padding(.top, 34)
                 .padding(.bottom, 22)
 
-            Text(state.usesScreenRecording
-                 ? "Menubar Manager needs Accessibility; Screen Recording is optional."
-                 : "Menubar Manager needs Accessibility to read and move your menu bar icons.")
+            Text("Menubar Manager needs Accessibility; Screen Recording is optional.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -116,15 +110,13 @@ struct OnboardingView: View {
                                        : "Used to move icons between sections and to click icons in the Icon Bar.",
                                    status: state.accessibility ? .granted : .notGranted,
                                    grant: actions.grantAccessibility)
-                    if state.usesScreenRecording {
-                        PermissionCard(symbol: "rectangle.dashed.badge.record", tint: .pink,
-                                       title: "Screen Recording", tag: "Optional",
-                                       detail: "Shows real images of icons. Without it, they appear as app icons. macOS shows a purple dot in the menu bar while Menubar Manager captures them.",
-                                       status: state.screenRecording ? .granted
-                                           : state.isWaitingForScreenRecordingPrompt ? .waiting
-                                           : state.needsRelaunch ? .needsRelaunch : .notGranted,
-                                       grant: actions.grantScreenRecording)
-                    }
+                    PermissionCard(symbol: "rectangle.dashed.badge.record", tint: .pink,
+                                   title: "Screen Recording", tag: "Optional",
+                                   detail: "Shows real images of icons. Without it, they appear as app icons. macOS shows a purple dot in the menu bar while Menubar Manager captures them.",
+                                   status: state.screenRecording ? .granted
+                                       : state.isWaitingForScreenRecordingPrompt ? .waiting
+                                       : state.needsRelaunch ? .needsRelaunch : .notGranted,
+                                   grant: actions.grantScreenRecording)
                 }
             }
 

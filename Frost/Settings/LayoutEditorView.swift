@@ -71,8 +71,7 @@ struct LayoutEditorContent: View {
                         .controlSize(.large)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 case .noWindows:
-                    NoIconsPlaceholder(sectionsComeFromArrangement: state.sectionsComeFromArrangement,
-                                       usesSystemProtectionOverride: state.usesSystemProtectionOverride,
+                    NoIconsPlaceholder(usesSystemProtectionOverride: state.usesSystemProtectionOverride,
                                        isRetrying: state.isRetrying,
                                        openSettings: actions.openAccessibilitySettings)
                 case .controlsMissing:
@@ -148,13 +147,11 @@ struct LayoutEditorContent: View {
             } icon: {
                 Image(systemName: "lightbulb")
             }
-            if state.sectionsComeFromArrangement {
-                // macOS 27: the sections are what the user arranged, and the bar itself decides how many icons fit.
-                Label {
-                    Text("This version of macOS decides how many icons the menu bar shows, so Menubar Manager keeps the arrangement you set here rather than reporting which icons are hidden.")
-                } icon: {
-                    Image(systemName: "info.circle")
-                }
+            // The sections are what the user arranged, and the bar itself decides how many icons fit.
+            Label {
+                Text("This version of macOS decides how many icons the menu bar shows, so Menubar Manager keeps the arrangement you set here rather than reporting which icons are hidden.")
+            } icon: {
+                Image(systemName: "info.circle")
             }
         }
         .font(.footnote)
@@ -730,7 +727,6 @@ private struct UnsupportedOSPlaceholder: View {
 }
 
 private struct NoIconsPlaceholder: View {
-    let sectionsComeFromArrangement: Bool
     let usesSystemProtectionOverride: Bool
     let isRetrying: Bool
     let openSettings: () -> Void
@@ -747,7 +743,7 @@ private struct NoIconsPlaceholder: View {
                     RetryHint(isRetrying: isRetrying)
                 }
             }
-        } else if sectionsComeFromArrangement {
+        } else {
             EditorPlaceholder(symbol: "menubar.dock.rectangle.badge.record",
                               title: "No Menu Bar Icons Found",
                               message: "macOS didn’t let Menubar Manager read any menu bar icons. Make sure Menubar Manager is enabled under System Settings → Privacy & Security → Accessibility.\nMenubar Manager will retry automatically.") {
@@ -757,12 +753,6 @@ private struct NoIconsPlaceholder: View {
                         .controlSize(.large)
                     RetryHint(isRetrying: isRetrying)
                 }
-            }
-        } else {
-            EditorPlaceholder(symbol: "menubar.dock.rectangle.badge.record",
-                              title: "No Menu Bar Icons Found",
-                              message: "The system didn’t return any menu bar icons.\nMenubar Manager will retry automatically. If this keeps happening, try relaunching Menubar Manager.") {
-                RetryHint(isRetrying: isRetrying)
             }
         }
     }

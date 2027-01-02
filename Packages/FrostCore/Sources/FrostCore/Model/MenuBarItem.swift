@@ -2,11 +2,7 @@ import CoreGraphics
 
 /// An icon identity that is stable across launches and needs only Accessibility: the real owner's bundle ID + a key
 /// derived from the item's AX attributes (`ItemIdentityKey`: its AX identifier, description or help, or its position
-/// among the app's items as a last resort). Window titles (the autosave name) need Screen Recording, so they are not
-/// part of the identity; they are only an extra signal for migrating data keyed by them (`IdentityMigration`).
-///
-/// Identities persisted before the AX-based keys existed were bundle ID + window title; they are represented with
-/// a `title:` key (`IdentityMigration.legacy(bundleID:title:)`) until they are mapped to the item's current key.
+/// among the app's items as a last resort).
 public struct ItemIdentity: Hashable, Codable, Sendable {
     public let bundleID: String
     public let key: String
@@ -15,19 +11,15 @@ public struct ItemIdentity: Hashable, Codable, Sendable {
         self.bundleID = bundleID
         self.key = key
     }
-
-    /// Whether this is a pre-AX identity keyed by window title, waiting for `IdentityMigration` to map it.
-    public var isLegacy: Bool { key.hasPrefix(IdentityMigration.legacyPrefix) }
 }
 
 public struct MenuBarItem: Identifiable, Hashable, Sendable {
     public let windowID: CGWindowID
     /// Global coordinates, top-left origin.
     public let frame: CGRect
-    /// From `kCGWindowIsOnscreen`: false for items pushed off screen by a separator or covered by the notch
-    /// (visibility can't be judged from geometry alone).
+    /// Whether its frame is on the managed display (`AXMenuBarInventory.isOnScreen`): not proof that it is drawn.
     public let isOnScreen: Bool
-    /// The window title (usually the item's autosave name). Empty without Screen Recording permission.
+    /// The item's AX title, else its AX description; the autosave name of the app's own items.
     public let windowTitle: String
     /// The real owner resolved via Accessibility; nil if resolution failed.
     public let bundleID: String?
@@ -40,21 +32,14 @@ public struct MenuBarItem: Identifiable, Hashable, Sendable {
     public let axIdentifier: String?
     /// The identity key derived from the owner's AX children (`ItemIdentityKey`); nil while ownership is unresolved.
     public let identityKey: String?
-    /// The identity key as versions before number normalization derived it (`ItemIdentityKey.numberedKeys`); nil when
-    /// it is the same as `identityKey`. Only used to migrate state remembered under it (`IdentityMigration`).
-    public let numberedIdentityKey: String?
-    /// One of the two trailing windows of the menu bar, where macOS keeps the clock and the Control Center button
-    /// (`SystemItemRules.trailingSlots`). Only used to recognize them when neither an AX identifier nor a title is
-    /// known.
-    public let occupiesSystemSlot: Bool
     /// False for an icon listed from Frost's memory while the bar doesn't report it (`UnreportedItems`). Its frame is
     /// the last one seen, or a guess.
     public let isReported: Bool
 
     public init(windowID: CGWindowID, frame: CGRect, isOnScreen: Bool, windowTitle: String,
                 bundleID: String?, pid: pid_t?, axDescription: String?, axTitle: String? = nil,
-                axIdentifier: String? = nil, identityKey: String? = nil, numberedIdentityKey: String? = nil,
-                occupiesSystemSlot: Bool = false, isReported: Bool = true) {
+                axIdentifier: String? = nil, identityKey: String? = nil,
+                isReported: Bool = true) {
         self.windowID = windowID
         self.frame = frame
         self.isOnScreen = isOnScreen
@@ -65,8 +50,6 @@ public struct MenuBarItem: Identifiable, Hashable, Sendable {
         self.axTitle = axTitle
         self.axIdentifier = axIdentifier
         self.identityKey = identityKey
-        self.numberedIdentityKey = numberedIdentityKey
-        self.occupiesSystemSlot = occupiesSystemSlot
         self.isReported = isReported
     }
 
@@ -81,8 +64,8 @@ public struct MenuBarItem: Identifiable, Hashable, Sendable {
     public func with(frame: CGRect, isOnScreen: Bool) -> MenuBarItem {
         MenuBarItem(windowID: windowID, frame: frame, isOnScreen: isOnScreen, windowTitle: windowTitle,
                     bundleID: bundleID, pid: pid, axDescription: axDescription, axTitle: axTitle,
-                    axIdentifier: axIdentifier, identityKey: identityKey, numberedIdentityKey: numberedIdentityKey,
-                    occupiesSystemSlot: occupiesSystemSlot, isReported: isReported)
+                    axIdentifier: axIdentifier, identityKey: identityKey,
+                    isReported: isReported)
     }
 
     /// The stable identity (owner + AX-derived key); nil while the owner is unresolved.
@@ -91,9 +74,8 @@ public struct MenuBarItem: Identifiable, Hashable, Sendable {
         return ItemIdentity(bundleID: bundleID, key: identityKey)
     }
 
-    /// Control Center's clock and Control Center button can't be moved by ⌘-dragging (`SystemItemRules`).
+    /// The clock, the Control Center button and the overflow chevron stay where macOS puts them (`SystemItemRules`).
     public var isMovable: Bool {
-        !SystemItemRules.isFixed(bundleID: bundleID, axIdentifier: axIdentifier, windowTitle: windowTitle,
-                                 occupiesSystemSlot: occupiesSystemSlot)
+        !SystemItemRules.isFixed(bundleID: bundleID, axIdentifier: axIdentifier)
     }
 }

@@ -4,17 +4,13 @@ import ScreenCaptureKit
 /// Reuses `SCShareableContent` (including off-screen windows): each fetch takes about 20–30 ms, and the layout
 /// editor captures every few seconds.
 ///
-/// The cache is refetched when: a needed window is not in the cache (a new menu bar item), the set of displays
-/// changes, or it is older than `maxAge`. Status item windows don't change while an app is running, so the cache is
-/// valid most of the time; filters built by windowID use the cached `SCWindow` (measured on a VM: fetched while
-/// collapsed, captures after expanding still work).
+/// The cache is refetched when the set of displays changes or it is older than `maxAge`.
 @MainActor
 public final class ShareableContentCache {
     public static let maxAge: Duration = .seconds(30)
 
     private let maxAge: Duration
     private var content: SCShareableContent?
-    private var windowIDs: Set<CGWindowID> = []
     private var displayIDs: Set<CGDirectDisplayID> = []
     private var fetchedAt: ContinuousClock.Instant?
     private var expirationTask: Task<Void, Never>?
@@ -23,11 +19,9 @@ public final class ShareableContentCache {
         self.maxAge = maxAge
     }
 
-    /// Content that includes every window in `windows` (refetched when some are missing; they may still be missing
-    /// after the refetch, so callers look windows up by windowID).
-    public func content(containing windows: Set<CGWindowID> = []) async -> SCShareableContent? {
+    public func current() async -> SCShareableContent? {
         if let content, let fetchedAt, ContinuousClock.now - fetchedAt < maxAge,
-           windows.isSubset(of: windowIDs), displayIDs == Self.activeDisplayIDs() {
+           displayIDs == Self.activeDisplayIDs() {
             return content
         }
         return await refresh()
@@ -39,7 +33,6 @@ public final class ShareableContentCache {
         expirationTask?.cancel()
         expirationTask = nil
         content = nil
-        windowIDs = []
         displayIDs = []
         fetchedAt = nil
         if hadContent { MemoryRelief.releaseUnusedHeap() }
@@ -52,7 +45,6 @@ public final class ShareableContentCache {
             return nil
         }
         content = fresh
-        windowIDs = Set(fresh.windows.map(\.windowID))
         displayIDs = Set(fresh.displays.map(\.displayID))
         fetchedAt = .now
         scheduleExpiration()

@@ -3,10 +3,10 @@ import CoreGraphics
 @testable import FrostCore
 
 /// Quitting while moves are queued: once shutdown begins no new transaction may start (a queued editor drop or a
-/// new-item placement could otherwise begin a ⌘-drag right before the app exits), except the move-back work that
+/// new-item placement could otherwise begin right before the app exits), except the move-back work that
 /// quitting itself runs.
 @MainActor @Suite struct ItemMoverShutdownTests {
-    let mover = ItemMover(scanner: MenuBarItemScanner())
+    let mover = ItemMover()
 
     @Test func transactionsRunNormallyBeforeShutdown() async throws {
         #expect(!mover.isShuttingDown)
@@ -42,20 +42,6 @@ import CoreGraphics
                 try await mover.transaction(allowedDuringShutdown: true) { }
             }
         }
-    }
-
-    @Test func shutdownCapsTheAttemptsOfEachMove() {
-        func attempts(limit: Int, shutdownLimit: Int, failing failures: Int) -> MoveAttempts {
-            var attempts = MoveAttempts(limit: limit, interruptionLimit: 4, shutdownLimit: shutdownLimit)
-            for _ in 0..<failures { attempts.record(.failed) }
-            return attempts
-        }
-        #expect(attempts(limit: 3, shutdownLimit: 1, failing: 2).mayAttempt(isShuttingDown: false))
-        #expect(!attempts(limit: 3, shutdownLimit: 1, failing: 1).mayAttempt(isShuttingDown: true))
-        #expect(!attempts(limit: 1, shutdownLimit: 2, failing: 1).mayAttempt(isShuttingDown: true))
-        // Always at least one attempt.
-        #expect(attempts(limit: 0, shutdownLimit: 1, failing: 0).mayAttempt(isShuttingDown: false))
-        #expect(attempts(limit: 3, shutdownLimit: 0, failing: 0).mayAttempt(isShuttingDown: true))
     }
 
     @Test func waitUntilIdleReturnsAtOnceWhenIdle() async {

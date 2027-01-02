@@ -6,13 +6,10 @@ import Observation
 @Observable
 @MainActor
 final class AppModel {
-    /// How the menu bar is managed on this macOS version (`PlatformSupport`, `RunningOS`). With `.noticeOnly` Frost
-    /// leaves the menu bar alone: only the snowflake is created (it shows a notice), and nothing scans, moves,
-    /// captures or places items; Settings shows the notice and updates keep working.
-    let backend: MenuBarBackend
-
-    /// Whether Frost manages the menu bar at all in this process.
-    var isMenuBarSupported: Bool { backend.managesMenuBar }
+    /// Whether the menu bar is managed on this macOS version (`PlatformSupport`, `RunningOS`). Without it the app leaves
+    /// the menu bar alone: only its icon is created (it shows a notice), and nothing scans, moves, captures or places
+    /// items; Settings shows the notice and updates keep working.
+    let isMenuBarSupported: Bool
     let preferences: Preferences
     let permissions: PermissionsService
     let scanner: MenuBarItemScanner
@@ -40,71 +37,50 @@ final class AppModel {
     /// AppDelegate.
     @ObservationIgnored var yieldLayoutEditor: () -> Void = {}
 
-    init(backend: MenuBarBackend) {
-        self.backend = backend
+    init(isMenuBarSupported: Bool) {
+        self.isMenuBarSupported = isMenuBarSupported
         preferences = Preferences()
         permissions = PermissionsService()
-        // Both backends capture: macOS 26 per status item window, macOS 27 one capture of the menu bar strip whose
-        // glyphs are lifted out of it (`StripGlyphExtraction`). The capability stays as the seam for a backend that
-        // cannot, so a grant alone never starts a capture path that has no way to work.
-        permissions.capturesSupported = true
-        scanner = MenuBarItemScanner(source: backend == .accessibility ? .accessibility : .windowList)
+        scanner = MenuBarItemScanner()
         capturer = ItemImageCapturer()
-        mover = ItemMover(scanner: scanner)
-        // macOS 27 has no per-item windows and no `0x33` routing, so a move ⌘-drags the item itself from its own
-        // verified center (`ItemMover.Mechanism.directOnTarget`); the order and geometry come from Accessibility.
-        mover.mechanism = backend == .accessibility ? .directOnTarget : .windowIDRouting
-        sections = SectionController(permissions: permissions, scanner: scanner, backend: backend)
+        mover = ItemMover()
+        sections = SectionController(permissions: permissions, scanner: scanner)
         presence = UserPresenceMonitor()
-        // The window-based new-item placement and section keeping are 26-only. On 27 the same memory backs
-        // user-requested layout moves, recovery of Frost's interrupted forwards, moving relaunched icons back into
-        // their arranged sections and giving new apps' icons a section (`ArrangedSectionKeeper`).
         newItems = NewItemPlacer(scanner: scanner, mover: mover, sections: sections, permissions: permissions,
-                                 preferences: preferences, presence: presence,
-                                 canMoveItems: backend == .windowList)
+                                 preferences: preferences, presence: presence)
         updates = UpdateController()
         sections.model = self
         mover.controlWindows = { [weak sections] in sections?.controlWindows }
-        mover.syntheticDragActive = { [weak sections] active in sections?.suppressIconHighlight(active) }
-        scanner.ownWindowIDs = { [weak sections] in sections?.controlWindows?.all ?? [] }
-        scanner.controlFrames = { [weak sections] in sections?.controlFrames }
-        // macOS 27: Frost's own items are the only ones with windows, so the scanner is told where they are.
+        scanner.iconFrame = { [weak sections] in sections?.iconFrame }
         scanner.ownItems = { [weak sections] in sections?.ownItems() ?? [] }
         mover.axItems = { [weak scanner] in scanner?.items ?? [] }
-        mover.axRefresh = { [weak scanner] in await scanner?.refreshOwnership() }
+        mover.axRefresh = { [weak scanner] in await scanner?.refreshItems() }
         capturer.menuBarDisplayID = { [weak scanner] in scanner?.menuBarDisplay?.id ?? CGMainDisplayID() }
-        // macOS 27: the strip capture is taken from the display (no per-item windows), and the frames come from the
-        // Accessibility scan.
-        capturer.backend = backend
         // Unreported items are included so that a capture of the others doesn't drop their pictures.
         capturer.itemFrames = { [weak scanner, weak self] in
             Dictionary(((scanner?.items ?? []) + (self?.unreportedItems ?? [])).map { ($0.windowID, $0.frame) }, uniquingKeysWith: { a, _ in a })
         }
         scanner.isEverythingDrawn = { [weak self] in self?.isEverythingDrawn ?? false }
         scanner.orderTableKeys = { [weak sections] in
-            guard let sections, sections.backend == .accessibility, let table = MenuBarOrderTable.read() else { return nil }
+            guard let sections, let table = MenuBarOrderTable.read() else { return nil }
             return OrderTableNames.shared.keys(own: sections.ownItems(), table: table)
         }
         scanner.didRead = { [weak self] in self?.updateUnreportedItems() }
     }
 
-    /// Last revealed order on macOS 27, before overflow leaves stale AX frames.
+    /// Last revealed order, before overflow leaves stale AX frames.
     @ObservationIgnored private var accessibilityOrder: [CGWindowID] = []
 
     /// Save only while revealed: overflowed items keep old frames, which must not reorder the panel after collapse.
     func rememberAccessibilityOrder() {
-        guard backend == .accessibility else { return }
         accessibilityOrder = scanner.items.sorted { ($0.frame.minX, $0.windowID) < ($1.frame.minX, $1.windowID) }
             .map(\.windowID)
     }
 
     /// Menu bar items in each of the three sections (left to right). Empty when the Frost control items are missing.
     var layout: MenuBarLayout {
-        guard let controls = sections.controlWindows else { return [:] }
-        guard backend == .accessibility else {
-            return SectionAssigner.layout(of: scanner.items, controls: controls)
-        }
-        // macOS 27: the sections are what the user arranged (`ArrangedLayout`, from `ItemMemoryStore`), not
+        guard sections.controlWindows != nil else { return [:] }
+        // The sections are what the user arranged (`ArrangedLayout`, from `ItemMemoryStore`), not
         // something read from the bar — see that type for why geometry cannot answer this.
         let own = Set(sections.ownItems().map { AXMenuBarInventory.ownWindowID(autosaveName: $0.autosaveName) })
         return ArrangedLayout.layout(of: scanner.items, own: own,
@@ -112,7 +88,7 @@ final class AppModel {
                                      remembered: { [newItems] in newItems.rememberedSection(of: $0) })
     }
 
-    /// macOS 27: hidden icons the bar doesn't report (`UnreportedItems`), updated after every Accessibility read.
+    /// Hidden icons the bar doesn't report (`UnreportedItems`), updated after every Accessibility read.
     private(set) var unreportedItems: [MenuBarItem] = []
     @ObservationIgnored private var unreported = UnreportedItems()
 
@@ -163,8 +139,7 @@ final class AppModel {
 
     func start() {
         guard isMenuBarSupported else {
-            // Only the snowflake, with the notice in its menu: no separators (their saved positions stay for a version
-            // that supports this macOS), no scanning, no moves.
+            // Only the snowflake, with the notice in its menu: no dividers, no scanning, no moves.
             sections.installNoticeOnly()
             return
         }

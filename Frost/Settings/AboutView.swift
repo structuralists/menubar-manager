@@ -60,7 +60,7 @@ struct AboutView: View {
                               : "Required to move icons and to click them in the Icon Bar.",
                           status: permissions.accessibility ? .granted : .notGranted,
                           grant: { permissions.requestAccessibility() })
-            if RunningOS.usesScreenRecording {
+            if RunningOS.isMenuBarSupported {
                 PermissionRow(title: "Screen Recording",
                               subtitle: "Optional. Shows real icon images instead of app icons. macOS shows a purple dot in the menu bar while Menubar Manager captures them.",
                               status: permissions.screenRecording ? .granted

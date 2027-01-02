@@ -48,72 +48,6 @@
     "%lld" : {
       "shouldTranslate" : false
     },
-    "%lld always-hidden icons" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld always-hidden icon"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld always-hidden icons"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个始终隐藏的图标"
-          }
-        }
-      }
-    },
-    "%lld hidden icons" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld hidden icon"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld hidden icons"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 个隐藏的图标"
-          }
-        }
-      }
-    },
-    "%lld hidden · %lld always hidden" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld 个隐藏 · %2$lld 个始终隐藏"
-          }
-        }
-      }
-    },
     "%lld icons are off-screen (e.g. behind the notch) and have no preview, but can still be dragged." : {
       "localizations" : {
         "en" : {
@@ -689,17 +623,6 @@
         }
       }
     },
-    "Menubar Manager needs Accessibility to read and move your menu bar icons." : {
-      "comment" : "Onboarding subtitle on macOS 27, where Screen Recording is not offered because Menubar Manager does not capture there",
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Menubar Manager 需要「辅助功能」权限来读取和移动你的菜单栏图标。"
-          }
-        }
-      }
-    },
     "Menubar Manager needs Accessibility; Screen Recording is optional." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1171,16 +1094,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "菜单栏图标暂时读不到，可以刷新一次再试。"
-          }
-        }
-      }
-    },
-    "The system didn’t return any menu bar icons.\nMenubar Manager will retry automatically. If this keeps happening, try relaunching Menubar Manager." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "系统没有返回任何菜单栏图标。\nMenubar Manager 会自动重试；若一直如此，请尝试重新启动 Menubar Manager。"
           }
         }
       }

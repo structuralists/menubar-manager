@@ -46,13 +46,6 @@ import Testing
         #expect(keys == [##"desc:Status\#<n>#0"##, ##"desc:Status\#<n>#1"##, "desc:Status"])
     }
 
-    @Test func theEarlierUnescapedEncodingIsRecoverable() {
-        #expect(ItemIdentityKey.unescapedEncoding(of: ##"desc:Status\#0"##) == "desc:Status#0")
-        #expect(ItemIdentityKey.unescapedEncoding(of: ##"help:C:\\x"##) == ##"help:C:\x"##)
-        #expect(ItemIdentityKey.unescapedEncoding(of: "desc:Status#0") == nil)
-        #expect(ItemIdentityKey.unescapedEncoding(of: "id:a\\#b") == nil)
-    }
-
     // MARK: Numbers in descriptions and help texts
 
     @Test func numbersInHelpTextsDoNotChangeTheKey() {
@@ -92,25 +85,6 @@ import Testing
 
     @Test func identifierKeysKeepTheirNumbers() {
         #expect(ItemIdentityKey.keys(for: [A(identifier: "item-42", description: "7")]) == ["id:item-42"])
-    }
-
-    @Test func numberedKeysAreTheKeysOfTheEncodingBeforeNumbersWereNormalized() {
-        let children = [A(description: "Fan 1"), A(help: "Status#2"), A(identifier: "x", description: "3"),
-                        A(description: "Plain"), A(description: "Fan 2")]
-        #expect(ItemIdentityKey.numberedKeys(for: children)
-                == ["desc:Fan 1", ##"help:Status\#2"##, "id:x", "desc:Plain", "desc:Fan 2"])
-    }
-
-    @Test func numberNormalizedEncodingOfAStoredKeyKeepsItsOccurrenceSuffix() {
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: "help:Left 4990 RPM") == "help:Left <n> RPM")
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: "desc:CPU 40%#1") == "desc:CPU <n>%#1")
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: ##"desc:Status\#0"##) == ##"desc:Status\#<n>"##)
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: ##"desc:a\\1#2"##) == ##"desc:a\\<n>#2"##)
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: "desc:Status#0") == nil)
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: "desc:CPU <n>%") == nil)
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: "id:item-42") == nil)
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: "idx:3") == nil)
-        #expect(ItemIdentityKey.numberNormalizedEncoding(of: "title:Item 3") == nil)
     }
 
     @Test func duplicatedIdentifiersFallBackToDescriptions() {
