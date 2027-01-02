@@ -2,132 +2,60 @@ import AppKit
 import FrostCore
 import Observation
 
-/// Manages Frost's section boundaries and snowflake. macOS 26 uses three status items (left to right:
-/// `[AH separator] [H separator] [Frost icon]`); macOS 27 adds a bounded companion at each boundary.
+/// Manages the app's own status items, left to right: a pair of dividers at the end of Always Hidden, a pair at the
+/// end of Hidden, and the icon.
 ///
-/// Both sections are hidden, except while the layout editor is open or an icon is moved. On macOS 26, H then uses
-/// `PushOutSeparator.collapseWidth` (widest display width, >= 1000 pt), pushing everything to its left off screen; AH
-/// stays compact (`length = 0`, 16 pt) since H already pushes it and all Always Hidden items off screen, avoiding a
-/// second wide `NSStatusBarWindow` backing store. While `isEditing`, H and AH both show as thin vertical lines
-/// (`length = 8`).
+/// Both sections are hidden, except while the layout editor is open or an icon is moved: the dividers of a section take a
+/// bounded width (`BoundedDivider`), and the icons that no longer fit leave the bar. While `isEditing`, the dividers show
+/// as thin vertical lines.
 @Observable
 @MainActor
 final class SectionController {
     private(set) var isEditing = false
-    /// Temporarily collapsed during editing to perform a move (see `whileCollapsedForMove`).
-    @ObservationIgnored private var isSuspendedForMove = false
-
     /// Set by AppModel; used for navigation callbacks (Settings, Frost Bar).
     @ObservationIgnored weak var model: AppModel?
 
     @ObservationIgnored private let permissions: PermissionsService
     @ObservationIgnored private let scanner: MenuBarItemScanner
-    /// How the menu bar is managed here (`MenuBarBackend`): the wide separators of macOS 26 or the bounded dividers
-    /// of macOS 27 (`BoundedDivider`).
-    @ObservationIgnored let backend: MenuBarBackend
 
     @ObservationIgnored private var iconItem: NSStatusItem?
     @ObservationIgnored private var iconImageView: NSImageView?
     /// A dot on the Frost icon while an update found by a scheduled check awaits the user (`UpdateController`).
     @ObservationIgnored private var updateBadge: NSView?
-    @ObservationIgnored private var hidden: SeparatorItem?
-    @ObservationIgnored private var alwaysHidden: SeparatorItem?
+    @ObservationIgnored private var hidden: DividerItem?
+    @ObservationIgnored private var alwaysHidden: DividerItem?
 
     @ObservationIgnored private var settleTask: Task<Void, Never>?
-    /// The control item windows located last time. Window IDs don't change for the life of the process, so they're
-    /// reused as long as they're still in the scan results.
-    @ObservationIgnored private var locatedControls: FrostControlWindows?
     @ObservationIgnored private var screenObserver: NSObjectProtocol?
     /// The display (active menu bar) the Frost icon's real window was last on.
     @ObservationIgnored private var iconDisplayID: CGDirectDisplayID?
-    /// Multiple displays: clicks on a snowflake replica on another display that never reached the button
-    /// (see `ReplicaClickDetector`).
-    @ObservationIgnored private var replicaClicks = ReplicaClickDetector()
-    @ObservationIgnored private var replicaClickMonitors = EventMonitors()
-    @ObservationIgnored private var replicaClickTask: Task<Void, Never>?
     @ObservationIgnored private var screenParametersObserver: NSObjectProtocol?
     @ObservationIgnored private var displayRescanTask: Task<Void, Never>?
     /// The display setup last rescanned for: screen parameter notifications that don't change it (the Dock changing
     /// size) are ignored (`DisplayConfiguration`).
     @ObservationIgnored private var displayConfiguration: DisplayConfiguration?
-    /// Environment variable `MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS=1` (VM testing only): drops replica clicks the system
-    /// redelivers to the button, simulating a real Mac where the first click on a replica isn't delivered, to exercise
-    /// the fallback path (the VM's virtual display redelivers, so it can't reproduce this otherwise).
-    #if DEBUG
-    private static let dropRedeliveredReplicaClicks =
-        ProcessInfo.processInfo.environment["MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS"] == "1"
-    #else
-    private static let dropRedeliveredReplicaClicks = false
-    #endif
 
-    init(permissions: PermissionsService, scanner: MenuBarItemScanner, backend: MenuBarBackend = .windowList) {
+    init(permissions: PermissionsService, scanner: MenuBarItemScanner) {
         self.permissions = permissions
         self.scanner = scanner
-        self.backend = backend
     }
 
     // MARK: - Installation
 
-    /// The autosave names (and with them the identities) of Frost's control items.
-    ///
-    /// macOS 27 gets its own names: the 26 names are the keys of the saved *separator* positions, and reusing them
-    /// would inherit a saved 5016 pt slot as a 27 divider's position. Items created under a fresh name land in the
-    /// system's own slot and are placed by `OwnItemPlacer`.
-    static let iconAutosaveName = FrostControlLocator.iconTitle
-    static let hiddenAutosaveName = FrostControlLocator.hiddenSeparatorTitle
-    static let alwaysHiddenAutosaveName = FrostControlLocator.alwaysHiddenSeparatorTitle
-    static let accessibilityHiddenAutosaveName = FrostControlLocator.accessibilityHiddenTitle
-    static let accessibilityAlwaysHiddenAutosaveName = FrostControlLocator.accessibilityAlwaysHiddenTitle
-
-    var iconName: String { Self.iconAutosaveName }
-    var hiddenName: String {
-        backend == .accessibility ? Self.accessibilityHiddenAutosaveName : Self.hiddenAutosaveName
-    }
-    var alwaysHiddenName: String {
-        backend == .accessibility ? Self.accessibilityAlwaysHiddenAutosaveName : Self.alwaysHiddenAutosaveName
-    }
-
-    /// Preferred Position seeds (smaller values are further right). Written only when the key doesn't exist:
-    /// the icon sits right next to Control Center; existing third-party icons with a Preferred Position land between
-    /// H and AH (the Hidden section).
-    /// AH can't get a small value, or every existing icon would end up in Always Hidden. Icons without a Preferred
-    /// Position (never ⌘-dragged, i.e. most of them) sort left of AH no matter its value: on the first run
-    /// NewItemPlacer moves them to Hidden.
-    static let seeds: [(name: String, position: Double)] = [
-        (iconAutosaveName, 0), (hiddenAutosaveName, 1), (alwaysHiddenAutosaveName, 10_000),
-    ]
+    let iconName = OwnItemNames.icon
+    let hiddenName = OwnItemNames.hiddenDivider
+    let alwaysHiddenName = OwnItemNames.alwaysHiddenDivider
 
     /// Symbol configuration for the snowflake: same size and weight as system menu bar glyphs (Wi-Fi, Control Center).
     static let iconSymbolConfiguration = NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
 
     func install() {
         guard iconItem == nil else { return }
-        let defaults = UserDefaults.standard
-        // The 26 seeds are Preferred Positions, which decide where a separator appears. On 27 the system keeps the
-        // order itself (`MenuBarAgent`) and ignores them, so writing them would only leave stale keys behind: the
-        // dividers are placed by `OwnItemPlacer` instead.
-        if backend == .windowList {
-            for seed in Self.seeds {
-                let key = "NSStatusItem Preferred Position \(seed.name)"
-                guard defaults.object(forKey: key) == nil else { continue }
-                defaults.set(seed.position, forKey: key)
-                // First run: existing icons without a Preferred Position are placed left of AH (Always Hidden);
-                // NewItemPlacer moves them to Hidden once Accessibility is granted (possibly only after granting
-                // and relaunching, hence persisted).
-                if seed.name == Self.alwaysHiddenAutosaveName { NewItemPlacer.markFirstRun(defaults: defaults) }
-            }
-        }
-
-        // Creation order decides the slot a fresh item lands in, and it is the opposite way round on the two
-        // backends (measured; see `docs/macos-behavior.md`, "macOS 27"):
-        // - 26: icon -> H -> AH, created earlier = further right, i.e. AH ends up left of H, left of the icon.
-        // - 27: a new item takes the first free slot of the trailing area, and a later item goes to its right, so
-        //   the same "AH, H, icon" order is created back to front: AH, then H, then the icon.
-        // Never call removeStatusItem on quit: it deletes the saved position.
-        if backend == .accessibility {
-            alwaysHidden = SeparatorItem(autosaveName: alwaysHiddenName, backend: backend)
-            hidden = SeparatorItem(autosaveName: hiddenName, backend: backend)
-        }
+        // A new item takes the first free slot of the trailing area, and a later item goes to its right, so the order
+        // "Always Hidden, Hidden, icon" is created from the left. Never call removeStatusItem on quit: it deletes the
+        // saved position.
+        alwaysHidden = DividerItem(autosaveName: alwaysHiddenName)
+        hidden = DividerItem(autosaveName: hiddenName)
         let icon = makeIcon()
         iconItem = icon
         if let window = icon.button?.window {
@@ -154,14 +82,12 @@ final class SectionController {
             }
         }
 
-        updateReplicaClickMonitors()
         displayConfiguration = .current
         screenParametersObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.updateReplicaClickMonitors()
                 let current = DisplayConfiguration.current
                 guard current != self.displayConfiguration else { return }
                 self.displayConfiguration = current
@@ -169,25 +95,17 @@ final class SectionController {
             }
         }
 
-        if backend != .accessibility {
-            let pushOut = windowListPushOutLength
-            hidden = SeparatorItem(autosaveName: hiddenName, backend: backend, initialLength: pushOut)
-            // `hidden` pushes `alwaysHidden` off screen, so `alwaysHidden` starts compact (16 pt) and never allocates a
-            // wide backing store.
-            alwaysHidden = SeparatorItem(autosaveName: alwaysHiddenName, backend: backend, initialLength: 0)
-        } else {
-            resetDividerWidths()
-        }
+        resetDividerWidths()
         applyLengths()
         settleAndRescan()
         trackUpdateReminder()
-        // macOS 27: items created under a fresh name land in the system's first free slot (on a busy bar: behind the
-        // overflow chevron), so Frost puts them where they belong. Needs Accessibility, which is also what the
-        // section model and the layout editor need; without it the user can ⌘-drag the dividers themselves.
-        if backend == .accessibility { schedulePlacement() }
+        // Items created under a fresh name land in the system's first free slot (on a busy bar: behind the overflow
+        // chevron), so they are put where they belong. Needs Accessibility, which is also what the section model and the
+        // layout editor need.
+        schedulePlacement()
     }
 
-    // MARK: - Placing Frost's own items (macOS 27)
+    // MARK: - Placing the app's own items
 
     @ObservationIgnored private var placementTask: Task<Void, Never>?
 
@@ -213,7 +131,7 @@ final class SectionController {
                     while entries == self.knownEntries() {
                         guard ContinuousClock.now < deadline, !Task.isCancelled else { break }
                         try? await Task.sleep(for: .milliseconds(500))
-                        await self.scanner.refreshOwnership()
+                        await self.scanner.refreshItems()
                     }
                     guard entries != self.knownEntries(), !Task.isCancelled else { break }
                     FrostLog.sections.notice("order table: new entries; placing the items again")
@@ -243,10 +161,10 @@ final class SectionController {
     /// the previous run left them.
     @ObservationIgnored private(set) var hasPlacedOwnItems = false
 
-    /// Frost's own items on macOS 27 (nil on 26), for reading which band the bar has an icon in
+    /// Frost's own items, for reading which band the bar has an icon in
     /// (`ArrangedSectionKeeper`).
     var accessibilityDividers: ArrangedSectionKeeper.Dividers? {
-        guard backend == .accessibility, let hiddenPair = hidden?.companionName,
+        guard let hiddenPair = hidden?.companionName,
               let alwaysHiddenPair = alwaysHidden?.companionName else { return nil }
         return ArrangedSectionKeeper.Dividers(alwaysHidden: ownID(alwaysHiddenName),
                                               alwaysHiddenPair: ownID(alwaysHiddenPair),
@@ -256,7 +174,7 @@ final class SectionController {
 
     /// Re-runs placement when the Accessibility permission arrives (no-op once they are placed).
     private func observeAccessibilityForPlacement() {
-        guard backend == .accessibility, !hasPlacedOwnItems else { return }
+        guard !hasPlacedOwnItems else { return }
         withObservationTracking {
             _ = permissions.accessibility
         } onChange: { [weak self] in
@@ -268,11 +186,9 @@ final class SectionController {
         }
     }
 
-    /// macOS 27 puts a freshly created status item in the first free slot of the trailing area instead of honouring
-    /// a saved position. On a bar with a handful of icons that slot is the leftmost one, which is not where the
-    /// macOS 26 layout has the snowflake (next to Control Center); on a busy bar it is behind the overflow chevron,
-    /// where the user can't reach it at all. So Frost ⌘-drags its own items — never a third-party one — into place,
-    /// which needs Accessibility only to *read* the bar; without it the user can drag the dividers themselves.
+    /// macOS puts a freshly created status item in the first free slot of the trailing area. On a bar with a handful of
+    /// icons that slot is the leftmost one; on a busy bar it is behind the overflow chevron, where the user can't reach it
+    /// at all. So the app puts its own items into place, which needs Accessibility to read the bar.
     @discardableResult
     private func placeOwnItemsWhenPossible() async -> Bool {
         let clock = ContinuousClock()
@@ -295,15 +211,15 @@ final class SectionController {
         guard let model, iconItem != nil, !isEditing else { return false }
         // A collapsed divider is a very wide window: its center is nowhere near the slot the user sees, and the
         // items it pushed out are only readable with stale frames. Place with everything narrow, restore afterwards.
-        hidden?.mode = .zero
-        alwaysHidden?.mode = .zero
+        hidden?.mode = .narrow
+        alwaysHidden?.mode = .narrow
         defer { applyLengths() }
 
         // Place the snowflake immediately left of the system items, then align the narrow divider pairs with
-        // the user's sections. Each own-item drag still requires a positive Frost hit at its current centre.
+        // the user's sections.
         let iconPlaced = await placeOwnItem(named: iconName, followedBy: .left(of: .trailingSystemItem), in: model)
         let boundariesPlaced = await alignAccessibilityBoundaries()
-        await scanner.refreshOwnership()
+        await scanner.refreshItems()
         return iconPlaced && boundariesPlaced
     }
 
@@ -317,19 +233,19 @@ final class SectionController {
     /// failed) would otherwise drag the Hidden divider to the far left and reveal the whole Hidden section.
     @discardableResult
     func alignAccessibilityBoundaries() async -> Bool {
-        guard backend == .accessibility, let model, !model.mover.isBusy,
+        guard let model, !model.mover.isBusy,
               let hiddenName2 = hidden?.companionName, let alwaysHiddenName2 = alwaysHidden?.companionName
-        else { return backend != .accessibility }
+        else { return false }
         return await revealingForMove {
             if !isEditing { await model.newItems.restoreRelaunchedItemsWhileRevealed() }
-            await scanner.refreshOwnership()
+            await scanner.refreshItems()
             let own = ownItems()
             let iconX = own.first { $0.autosaveName == iconName }?.frame.minX ?? .greatestFiniteMagnitude
             let pairX = own.first { $0.autosaveName == alwaysHiddenName2 }?.frame.maxX ?? -.greatestFiniteMagnitude
             let visible = ArrangedSectionKeeper.hiddenAlignmentAnchor(in: model.layout, afterX: pairX, beforeX: iconX)
             let h = await placeOwnItem(named: hiddenName, followedBy: .item(visible?.windowID ?? ownID(iconName)), in: model)
             let hp = await placeOwnItem(named: hiddenName2, followedBy: .right(ofOwnItem: hiddenName), in: model)
-            await scanner.refreshOwnership()
+            await scanner.refreshItems()
             let firstHidden = model.layout[.hidden, default: []].first?.windowID ?? ownID(hiddenName)
             let a = await placeOwnItem(named: alwaysHiddenName, followedBy: .item(firstHidden), in: model)
             let ap = await placeOwnItem(named: alwaysHiddenName2, followedBy: .right(ofOwnItem: alwaysHiddenName), in: model)
@@ -342,8 +258,6 @@ final class SectionController {
         case item(CGWindowID)
         /// Immediately left of the trailing system items (the clock, the Control Center button).
         case trailingSystemItem
-        /// Immediately left of the leftmost item of another app: the left end of the trailing area.
-        case leftmostItem
         /// Immediately right of one of Frost's own items.
         case right(ofOwnItem: String)
 
@@ -351,15 +265,12 @@ final class SectionController {
         static func left(of kind: PlacementAnchor) -> PlacementAnchor { kind }
     }
 
-    /// ⌘-drags one of Frost's own status items until it sits immediately left of its anchor. Status items snap to
-    /// slots, and a ⌘-drag lands a little left of where the mouse-up was posted (the items on that side slide over
-    /// while the item is lifted), so the requested x is corrected by what the previous attempt missed by — up to
-    /// `placementAttempts` times. Runs inside `ItemMover.transaction`, like every other move.
+    /// Puts one of the app's own status items beside its anchor through the order table, trying up to
+    /// `placementAttempts` times, and returns whether it got there.
     @discardableResult
     private func placeOwnItem(named name: String, followedBy anchor: PlacementAnchor, in model: AppModel) async -> Bool {
-        placementCorrection = 0
         for attempt in 1...Self.placementAttempts {
-            await scanner.refreshOwnership()
+            await scanner.refreshItems()
             guard ownItems().contains(where: { $0.autosaveName == name }) else { return false }
             guard let target = placementTarget(of: anchor) else {
                 FrostLog.sections.notice("not placing \(name, privacy: .public): its anchor is unknown")
@@ -369,11 +280,9 @@ final class SectionController {
                 FrostLog.sections.notice("\(name, privacy: .public) is already in place")
                 return true
             }
-            let request = target
             guard let landed = await placeByTable(named: name, anchor: anchor) else { return false }
-            placementCorrection = target - landed
             FrostLog.sections.notice("""
-                placing \(name, privacy: .public): asked for x \(Int(request), privacy: .public), landed at \
+                placing \(name, privacy: .public): asked for x \(Int(target), privacy: .public), landed at \
                 \(Int(landed), privacy: .public) (attempt \(attempt, privacy: .public))
                 """)
         }
@@ -382,7 +291,7 @@ final class SectionController {
         return false
     }
 
-    /// Prototype: puts one of Frost's own items beside its anchor through the system's order table, without a drag.
+    /// Writes the order table and returns where the item is afterwards; nil when nothing was written.
     private func placeByTable(named name: String, anchor: PlacementAnchor) async -> CGFloat? {
         guard let table = MenuBarOrderTable.read(), let id = placementTargetID(of: anchor),
               let itemKey = MenuBarOrderTable.ownKey(autosaveName: name, in: table) else {
@@ -403,12 +312,9 @@ final class SectionController {
             """)
         guard wrote else { return nil }
         try? await Task.sleep(for: .milliseconds(400))
-        await scanner.refreshOwnership()
+        await scanner.refreshItems()
         return ownItems().first { $0.autosaveName == name }?.frame.midX
     }
-
-    /// How far the last placement missed by; added to the next request (the drag's landing lags the request).
-    @ObservationIgnored private var placementCorrection: CGFloat = 0
 
     static let placementAttempts = 3
     /// After each failed placement. The icon a divider goes beside can be one whose entry isn't known until macOS writes
@@ -422,17 +328,15 @@ final class SectionController {
         case .item(let id): return id
         case .right(let name): return ownID(name)
         case .trailingSystemItem: return trailingSystemAnchor()?.windowID
-        case .leftmostItem: return leftmostItem()?.windowID
         }
     }
 
-    /// The x the item's center is dragged to.
+    /// Where the item has to go, for the log; nil when its anchor isn't in the bar.
     private func placementTarget(of anchor: PlacementAnchor) -> CGFloat? {
         switch anchor {
         case .item(let id): return scanner.items.first { $0.windowID == id }?.frame.minX
         case .right(let name): return ownItems().first { $0.autosaveName == name }?.frame.maxX
         case .trailingSystemItem: return trailingSystemAnchor()?.frame.minX
-        case .leftmostItem: return leftmostItem()?.frame.minX
         }
     }
 
@@ -444,16 +348,9 @@ final class SectionController {
         else { return false }
         let side: OwnItemPlacement.Side = switch anchor {
         case .right: .right
-        case .trailingSystemItem, .leftmostItem, .item: .left
+        case .trailingSystemItem, .item: .left
         }
         return OwnItemPlacement.isSatisfied(item: item.frame, anchor: anchorItem.frame, side: side)
-    }
-
-    /// The leftmost item of another app: the left end of the trailing area.
-    private func leftmostItem() -> MenuBarItem? {
-        let ownIDs = Set(ownItems().map { ownID($0.autosaveName) })
-        return scanner.items.filter { !ownIDs.contains($0.windowID) && $0.frame.width > 0 }
-            .min { $0.frame.minX < $1.frame.minX }
     }
 
     /// The item the snowflake belongs immediately left of (`SystemItemAnchor`).
@@ -463,55 +360,7 @@ final class SectionController {
         return SystemItemAnchor.trailingAnchor(among: scanner.items, own: ownIDs, displayBounds: display)
     }
 
-    /// ⌘-drags one of Frost's own status items to `toX`; returns where it landed (nil when nothing was posted).
-    private func dragOwnItem(named name: String, toX: CGFloat, in model: AppModel) async -> CGFloat? {
-        guard !model.mover.isBusy,
-              let item = ownItems().first(where: { $0.autosaveName == name }) else { return nil }
-        let center = CGPoint(x: item.frame.midX, y: item.frame.midY)
-        // The mouse-down has to land on *this* item. Its window frame is what AppKit reports, and on a crowded bar the
-        // item can be in the system's overflow, or still moving after the dividers shrank — posting at a stale centre
-        // would press whatever is there, which may be another app's icon. So the system is asked which process owns
-        // the element at that point, exactly as `ItemMover.moveDirect` does for a third-party item.
-        switch await Task.detached(operation: { AXExtrasReader.processAt(center) }).value {
-        case getpid():
-            break
-        case let other?:
-            FrostLog.sections.notice("""
-                not placing \(name, privacy: .public): the point (\(Int(center.x), privacy: .public),                 \(Int(center.y), privacy: .public)) belongs to process \(other, privacy: .public), not to Menubar Manager
-                """)
-            return nil
-        case nil:
-            FrostLog.sections.notice("""
-                not placing \(name, privacy: .public): Accessibility does not report an element at                 (\(Int(center.x), privacy: .public), \(Int(center.y), privacy: .public))
-                """)
-            return nil
-        }
-        do {
-            return try await model.mover.transaction {
-                let result = await Task.detached {
-                    OwnItemDrag.post(itemCenter: center, toX: toX)
-                }.value
-                guard let result, result.posted else {
-                    FrostLog.sections.notice("placement of \(name, privacy: .public) not posted: the mouse is busy")
-                    return nil
-                }
-                // The order settles over a few frames; read it back before judging where it landed.
-                var landed: CGFloat?
-                for _ in 0..<6 {
-                    try? await Task.sleep(for: .milliseconds(150))
-                    await scanner.refreshOwnership()
-                    landed = ownItems().first { $0.autosaveName == name }?.frame.midX
-                }
-                return landed
-            }
-        } catch {
-            FrostLog.sections.error("placing \(name, privacy: .public) failed: \(error, privacy: .public)")
-            return nil
-        }
-    }
-
-    /// Frost's own status items with their current frames (`AXMenuBarInventory.OwnItem`), for the scanner's
-    /// Accessibility source: on 27 no window list can tell Frost where its own icon and dividers are.
+    /// Frost's own status items with their current frames (`AXMenuBarInventory.OwnItem`), for the scanner.
     func ownItems() -> [AXMenuBarInventory.OwnItem] {
         var result: [AXMenuBarInventory.OwnItem] = []
         if let frame = iconItem?.button?.window.map({ ScreenCoordinates.cgRect(fromAppKit: $0.frame) }) {
@@ -528,28 +377,23 @@ final class SectionController {
     }
 
     /// Unsupported macOS (`AppModel.isMenuBarSupported`): only the snowflake, whose clicks show its menu with the
-    /// notice. The separators are not created, so the menu bar stays as the system arranges it; their saved Preferred
-    /// Positions are kept (never `removeStatusItem`) for a version that supports this macOS. Only the icon's seed is
-    /// written (next to Control Center); the separators' seeds and the first-run mark are left to that version.
+    /// notice. The dividers are not created, so
+    /// the menu bar stays as the system arranges it.
     func installNoticeOnly() {
         guard iconItem == nil else { return }
         isManagingMenuBar = false
-        let key = "NSStatusItem Preferred Position \(Self.iconAutosaveName)"
-        if UserDefaults.standard.object(forKey: key) == nil {
-            UserDefaults.standard.set(Self.seeds[0].position, forKey: key)
-        }
         iconItem = makeIcon()
         trackUpdateReminder()
     }
 
-    /// Whether Frost manages the menu bar (separators, sections, the Frost Bar); false on an unsupported macOS
+    /// Whether Frost manages the menu bar (dividers, sections, the Frost Bar); false on an unsupported macOS
     /// (`installNoticeOnly`).
     @ObservationIgnored private(set) var isManagingMenuBar = true
 
     /// The snowflake status item, with its own image view and the update badge.
     private func makeIcon() -> NSStatusItem {
         let icon = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        icon.autosaveName = Self.iconAutosaveName
+        icon.autosaveName = iconName
         icon.isVisible = true
         if let button = icon.button {
             button.setAccessibilityLabel("Menubar Manager")
@@ -611,50 +455,26 @@ final class SectionController {
 
     // MARK: - Control item windows
 
-    /// Window IDs of Frost's three control items in the scan results (`button.window.windowNumber` is not a CG window ID).
-    /// Matched by button window frame (converted to CG coordinates), falling back to the window title; returns a
-    /// value only if all three are found.
+    /// The IDs of the icon and of each section's divider, derived from their names; nil until every own item has a window.
     var controlWindows: FrostControlWindows? {
-        // macOS 27: Frost's own items are identified by the names they were created with. The locator below matches
-        // by frame or by title, and on 27 neither is dependable for them — a divider held as a thin line reports an
-        // Accessibility frame that differs from its window's, and the 26 titles are not the ones in use — so the
-        // three IDs are derived from the names directly instead.
-        if backend == .accessibility {
-            guard ownItemNames != nil else { return nil }
-            return FrostControlWindows(icon: ownID(iconName), hiddenSeparator: ownID(hiddenName),
-                                       alwaysHiddenSeparator: ownID(alwaysHiddenName))
-        }
-        let items = scanner.items
-        if let locatedControls, locatedControls.all.isSubset(of: Set(items.map(\.windowID))) {
-            return locatedControls
-        }
-        let located = FrostControlLocator.locate(
-            in: items,
-            iconFrame: iconItem?.button?.window.map { ScreenCoordinates.cgRect(fromAppKit: $0.frame) },
-            hiddenFrame: hidden?.cgFrame,
-            alwaysHiddenFrame: alwaysHidden?.cgFrame,
-            titles: (iconName, hiddenName, alwaysHiddenName))
-        locatedControls = located
-        return located
+        guard ownItems().count == Self.ownItemCount else { return nil }
+        return FrostControlWindows(icon: ownID(iconName), hiddenSeparator: ownID(hiddenName),
+                                   alwaysHiddenSeparator: ownID(alwaysHiddenName))
     }
 
-    /// CG frames of the real windows of Frost's three control items (the scanner uses them to find the display with the
-    /// active menu bar and to tell replicas on other displays apart).
-    var controlFrames: FrostControlFrames? {
-        guard iconItem != nil else { return nil }
-        return FrostControlFrames(icon: iconItem?.button?.window.map { ScreenCoordinates.cgRect(fromAppKit: $0.frame) },
-                                  hidden: hidden?.cgFrame, alwaysHidden: alwaysHidden?.cgFrame)
-    }
+    /// The icon and two pairs of dividers.
+    private static let ownItemCount = 5
+
+    /// CG frame of the icon's real window (the scanner uses it to find the display with the active menu bar).
+    var iconFrame: CGRect? { iconWindow.map { ScreenCoordinates.cgRect(fromAppKit: $0.frame) } }
 
     /// The status bar window holding the Frost icon button (the Frost Bar positions itself by it and checks whether a
     /// click landed on the icon).
     ///
     /// Multiple displays: this is the **real** window, always on the display with the active menu bar (it moves to
-    /// whichever display's menu bar the user clicks or focuses; other displays show replicas, see
-    /// `MenuBarDisplayResolver`). Clicking the snowflake on a secondary display first moves the real window there, then
-    /// (in a VM) redelivers the click to it, so the Frost Bar opens under the clicked snowflake. On a real Mac the click
-    /// may not reach the button (first click does nothing); `ReplicaClickDetector` detects and replays it
-    /// (`replicaClickMonitors`).
+    /// whichever display's menu bar the user clicks or focuses; other displays show replicas). Clicking the icon on
+    /// another display first moves the real window there, then the click reaches it, so the bar opens under the clicked
+    /// icon.
     var iconWindow: NSWindow? { iconItem?.button?.window }
 
     // MARK: - State
@@ -673,45 +493,12 @@ final class SectionController {
         settleAndRescan()
     }
 
-    /// Runs `body` with the menu bar temporarily collapsed (separators pushed out) during editing, then restores the
-    /// editing state; both switches wait for frames to settle and rescan.
+    /// Runs `body` with every item drawn (all dividers narrow) and restores the section state afterwards.
     ///
-    /// On a crowded notched display, items that don't fit in editing state are tucked under the notch, so their x doesn't
-    /// reflect the real order and moves can't be verified (on a real Mac they also fail silently). Collapsed, everything
-    /// to the left is pushed off screen together, the order is reliable, and moves routed by window ID complete and
-    /// verify normally. Outside editing, runs `body` directly.
-    func whileCollapsedForMove<T>(_ body: () async throws -> T) async rethrows -> T {
-        guard isEditing, !isSuspendedForMove else { return try await body() }
-        isSuspendedForMove = true
-        applyLengths()
-        await waitForSettle()
-        scanner.rescan()
-        do {
-            let result = try await body()
-            await resumeEditingAfterMove()
-            return result
-        } catch {
-            await resumeEditingAfterMove()
-            throw error
-        }
-    }
-
-    private func resumeEditingAfterMove() async {
-        isSuspendedForMove = false
-        applyLengths()
-        await waitForSettle()
-        scanner.rescan()
-    }
-
-    /// Runs `body` with every item drawn (both dividers take no width) and restores the section state afterwards;
-    /// the macOS 27 counterpart of `whileCollapsedForMove`.
-    ///
-    /// A move on 27 starts on the item itself, and a hidden item keeps reporting the frame it had before it left the
-    /// bar, so the drag would start in the wrong place. Everything is drawn for the duration of the move, which also
-    /// makes the neighbours the destination is computed against the ones the user sees. No-op on 26, where the
-    /// window list is reliable with the sections collapsed.
+    /// A hidden item keeps reporting the frame it had before it left the bar, so the order can only be read and checked
+    /// while everything is drawn.
     func revealingForMove<T>(_ body: () async throws -> T) async rethrows -> T {
-        guard backend == .accessibility, !isRevealedForMove else { return try await body() }
+        guard !isRevealedForMove else { return try await body() }
         isRevealedForMove = true
         await applyAccessibilityLengthsAndWait()
         scanner.rescan()
@@ -735,7 +522,7 @@ final class SectionController {
 
     /// Observe the actual length change from its pre-change frames, without the general settle wait's minimum
     /// delay. Already-narrow editing/placement needs no geometry wait. This is pacing only: callers still have
-    /// to reacquire and hit-test the exact item before input, and observe the resulting order after a move.
+    /// to observe the resulting order after a move.
     private func applyAccessibilityLengthsAndWait() async {
         let baseline = statusFrames()
         let lengths = [hidden?.item.length, alwaysHidden?.item.length]
@@ -754,45 +541,20 @@ final class SectionController {
         guard let hidden, let alwaysHidden else { return }
         everythingShownSince = usesLiveAccessibilityOrder ? everythingShownSince ?? .now : nil
         if isRevealedForMove {
-            hidden.mode = .zero
-            alwaysHidden.mode = .zero
+            hidden.mode = .narrow
+            alwaysHidden.mode = .narrow
             return
         }
-        if backend == .windowList {
-            let pushOut = windowListPushOutLength
-            hidden.collapseWidth = pushOut
-            alwaysHidden.collapseWidth = pushOut
-        } else {
-            hidden.collapseWidth = model?.arrangedLayout[.hidden, default: []].isEmpty == false ? hiddenCollapseWidth : 0
-            alwaysHidden.collapseWidth = model?.arrangedLayout[.alwaysHidden, default: []].isEmpty == false ? alwaysHiddenCollapseWidth : 0
-        }
-        if isEditing && isSuspendedForMove {
-            hidden.mode = .pushOut
-            alwaysHidden.mode = backend == .windowList ? .compact : .pushOut
-            return
-        }
-        if isEditing {
-            // Both backends draw every item while the layout editor is open and show the section boundaries as thin
-            // lines. On 27 that is not just cosmetic: an item the bar isn't drawing keeps reporting the frame it had
-            // before it left, so the editor's sections and the neighbours a drop is resolved against are only true
-            // while everything is drawn.
-            hidden.mode = .line
-            alwaysHidden.mode = .line
-            return
-        }
-        hidden.mode = .pushOut
-        // On macOS 26, `hidden` already pushes `alwaysHidden` and all Always Hidden items off screen; keeping
-        // `alwaysHidden` compact (16 pt, un-narrowed so off-screen drop points and replica widths stay intact) avoids a
-        // second wide `NSStatusBarWindow` backing store.
-        alwaysHidden.mode = backend == .windowList ? .compact : .pushOut
+        hidden.collapseWidth = model?.arrangedLayout[.hidden, default: []].isEmpty == false ? hiddenCollapseWidth : 0
+        alwaysHidden.collapseWidth = model?.arrangedLayout[.alwaysHidden, default: []].isEmpty == false ? alwaysHiddenCollapseWidth : 0
+        // While the layout editor is open every item is drawn and the boundaries show as thin lines. That is not just
+        // cosmetic: an item the bar isn't drawing keeps reporting the frame it had before it left, so the neighbours a
+        // drop is resolved against are only true while everything is drawn.
+        hidden.mode = isEditing ? .line : .collapsed
+        alwaysHidden.mode = isEditing ? .line : .collapsed
     }
 
-    /// Push-out length on macOS 26: wide enough to clear the widest connected display (`PushOutSeparator`).
-    private var windowListPushOutLength: CGFloat {
-        PushOutSeparator.collapseWidth(displayWidths: NSScreen.screens.map(\.frame.width))
-    }
-
-    // MARK: - How much of the bar the dividers take (macOS 27)
+    // MARK: - How much of the bar the dividers take
 
     /// Width of the Hidden divider when its section is collapsed: how many icons leave the bar (see
     /// `BoundedDivider`: wider means fewer icons drawn, never "this exact icon is hidden").
@@ -800,27 +562,14 @@ final class SectionController {
     /// The same for the Always Hidden divider.
     @ObservationIgnored private var alwaysHiddenCollapseWidth: CGFloat = 0
 
-    /// Sizes the dividers from the current display setup: bounded widths on macOS 27 (`BoundedDivider.collapseWidth`)
-    /// and widest-display push-out length on macOS 26 (`PushOutSeparator.collapseWidth`).
+    /// Sizes the dividers for the display they are on now.
     private func updateDividerWidthsForDisplay() {
         guard hidden != nil else { return }
-        if backend == .accessibility {
-            resetDividerWidths()
-        }
+        resetDividerWidths()
         applyLengths()
     }
 
-    /// The names of Frost's own status items, including both companion dividers on macOS 27.
-    private var ownItemNames: [String]? {
-        let names = ownItems().map(\.autosaveName)
-        return names.count == (backend == .accessibility ? 5 : 3) ? names : nil
-    }
-
-    static func clampDividerWidth(_ width: CGFloat) -> CGFloat {
-        min(max(width, BoundedDivider.minimumUsefulWidth), BoundedDivider.absoluteCap)
-    }
-
-    /// The starting widths of the bounded dividers on 27, from the display they are on.
+    /// The widths of the collapsed dividers, from the display they are on.
     private func resetDividerWidths() {
         let width = BoundedDivider.collapseWidth(displayWidth: menuBarWidth) ?? BoundedDivider.minimumUsefulWidth
         hiddenCollapseWidth = width
@@ -869,32 +618,16 @@ final class SectionController {
 
     static let fastSettlePoll: Duration = .milliseconds(16)
 
-    /// Width of the menu bar Frost manages, for the bounded divider widths of macOS 27.
+    /// Width of the menu bar Frost manages, for the widths of the dividers.
     private var menuBarWidth: CGFloat {
         if let width = iconItem?.button?.window?.screen?.frame.width, width > 0 { return width }
         if let width = scanner.menuBarDisplay?.frame.width, width > 0 { return width }
         return CGDisplayBounds(CGMainDisplayID()).width
     }
 
-    /// CG frames of Frost's control item windows; before the controls are located, all status windows on the scanned
-    /// menu bar row (the display with the active menu bar).
-    ///
-    /// On 27 only Frost's own items exist as windows at all, and their frames are read from AppKit directly, so
-    /// waiting for the bar to settle needs no window list and no Accessibility.
+    /// CG frames of the app's own status items, read from AppKit.
     private func statusFrames() -> [CGWindowID: CGRect] {
-        if backend == .accessibility {
-            return Dictionary(uniqueKeysWithValues: ownItems().map {
-                (AXMenuBarInventory.ownWindowID(autosaveName: $0.autosaveName), $0.frame)
-            })
-        }
-        let windows: [RawStatusWindow]
-        if let ids = locatedControls?.all {
-            windows = StatusWindowParser.windows(withIDs: ids)
-        } else {
-            let row = scanner.menuBarDisplay?.frame ?? CGDisplayBounds(CGMainDisplayID())
-            windows = StatusWindowParser.currentWindows().filter { abs($0.frame.minY - row.minY) < 1 }
-        }
-        return Dictionary(windows.map { ($0.windowID, $0.frame) }, uniquingKeysWith: { a, _ in a })
+        Dictionary(uniqueKeysWithValues: ownItems().map { (ownID($0.autosaveName), $0.frame) })
     }
 
     /// After a state change, waits to settle and then rescans so `scanner.items` (and `AppModel.layout`) reflect the
@@ -909,20 +642,6 @@ final class SectionController {
         }
     }
 
-    /// Whether a point (AppKit global coordinates) is inside the menu bar of its screen. The menu bar height is computed
-    /// from the screen (`frame.maxY - visibleFrame.maxY`; 39 on notched displays), not `NSStatusBar.system.thickness`
-    /// (which returns 22).
-    private func isInMenuBar(_ point: NSPoint) -> Bool {
-        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) })
-        else { return false }
-        return point.y >= screen.frame.maxY - menuBarHeight(of: screen)
-    }
-
-    private func menuBarHeight(of screen: NSScreen) -> CGFloat {
-        PanelPlacement.menuBarHeight(screenFrame: screen.frame, visibleFrame: screen.visibleFrame,
-                                     fallback: iconItem?.button?.window?.frame.height ?? 24)
-    }
-
     // MARK: - Frost icon
 
     @objc private func iconClicked(_ sender: NSStatusBarButton) {
@@ -935,19 +654,8 @@ final class SectionController {
             showMenu()
             return
         }
-        if Self.dropRedeliveredReplicaClicks, replicaClicks.hasPendingClick {
-            FrostLog.sections.notice("test: dropping the redelivered click on the replica (MENUBAR_MANAGER_TEST_DROP_REPLICA_CLICKS)")
-            return
-        }
-        guard replicaClicks.actionReceived(eventTime: event.timestamp) else {
-            // This click was already replayed by `fireReplicaClickIfDue` (the system delivered it to the button late):
-            // don't toggle again.
-            FrostLog.sections.notice("ignoring a late Menubar Manager icon action for a replica click that was already handled")
-            return
-        }
-        // MenuBarAgent can redeliver a 27 status-item action without the held modifier flags. Preserve the
-        // event's flags and include the currently held keys on that backend; the 26 event path is unchanged.
-        let flags = backend == .accessibility ? event.modifierFlags.union(NSEvent.modifierFlags) : event.modifierFlags
+        // MenuBarAgent can redeliver an action without the held modifier flags: include the keys held now.
+        let flags = event.modifierFlags.union(NSEvent.modifierFlags)
         let isContextClick = event.type == .rightMouseUp
             || (event.type == .leftMouseUp && flags.contains(.control))
         FrostLog.sections.debug("Menubar Manager icon action (event type \(event.type.rawValue, privacy: .public))")
@@ -1077,33 +785,6 @@ final class SectionController {
         iconItem.menu = nil
     }
 
-    /// While Frost posts a move's ⌘-drag (its mouse-down physically lands on the Frost icon, see `ItemMover`), the
-    /// icon must not show a pressed highlight: the user clicked a tile in the Frost Bar, not the snowflake. Restored a
-    /// little after the move, once the routed mouse-up has been handled too. The user's own clicks on the icon still
-    /// work meanwhile (only the highlight is off).
-    func suppressIconHighlight(_ suppressed: Bool) {
-        guard let button = iconItem?.button, let cell = button.cell as? NSButtonCell else { return }
-        highlightRestoreTask?.cancel()
-        highlightRestoreTask = nil
-        if suppressed {
-            if savedHighlightsBy == nil { savedHighlightsBy = cell.highlightsBy }
-            cell.highlightsBy = []
-            button.highlight(false)
-            return
-        }
-        highlightRestoreTask = Task { [weak self] in
-            do { try await Task.sleep(for: Self.highlightRestoreDelay) } catch { return }
-            guard let self, let saved = self.savedHighlightsBy else { return }
-            self.savedHighlightsBy = nil
-            self.highlightRestoreTask = nil
-            cell.highlightsBy = saved
-        }
-    }
-
-    @ObservationIgnored private var savedHighlightsBy: NSCell.StyleMask?
-    @ObservationIgnored private var highlightRestoreTask: Task<Void, Never>?
-    private static let highlightRestoreDelay: Duration = .milliseconds(300)
-
     @objc private func openSettings() { model?.openSettings() }
 
     @objc private func grantAccessibility() { permissions.requestAccessibility() }
@@ -1121,12 +802,10 @@ final class SectionController {
         Task { @MainActor in model.updates.checkForUpdates() }
     }
 
-    // MARK: - Snowflake replicas on other displays
+    // MARK: - Displays
 
-    /// A display was connected, disconnected or rearranged: the scanned menu bar (`scanner.menuBarDisplay`) and the
-    /// replica frames (`scanner.replicaIconFrames`, used to recognize clicks on a snowflake replica) must be fresh, or
-    /// the first click on a newly connected display's snowflake is missed. The new display's menu bar windows show up
-    /// shortly after the notification, so rescan now and again a little later, then read ownership once more.
+    /// A display was connected, disconnected or rearranged. The new display's menu bar is laid out shortly after the
+    /// notification, so rescan now and again a little later.
     private func rescanAfterDisplayChange() {
         updateDividerWidthsForDisplay()
         scanner.rescan()
@@ -1136,162 +815,54 @@ final class SectionController {
                 do { try await Task.sleep(for: delay) } catch { return }
                 self?.scanner.rescan()
             }
-            self?.scanner.scheduleRescan(after: .zero, refreshOwnership: true)
         }
         FrostLog.sections.notice("display configuration changed (\(NSScreen.screens.count) display(s)); rescanning")
     }
 
-    /// With more than one display, monitors the mouse (global: events on a replica belong to another window; local:
-    /// events the system redelivers to the Frost icon); removes the monitors with a single display.
-    private func updateReplicaClickMonitors() {
-        let needed = NSScreen.screens.count > 1
-        if needed, replicaClickMonitors.isEmpty {
-            replicaClickMonitors.add(matching: [.leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp],
-                                     global: { [weak self] event in self?.replicaMouseEvent(event, isLocal: false) },
-                                     local: { [weak self] event in self?.replicaMouseEvent(event, isLocal: true) })
-        } else if !needed, !replicaClickMonitors.isEmpty {
-            replicaClickMonitors.removeAll()
-            replicaClickTask?.cancel()
-            replicaClickTask = nil
-            replicaClicks = ReplicaClickDetector()
-        }
-    }
-
-    private func replicaMouseEvent(_ event: NSEvent, isLocal: Bool) {
-        let button: ReplicaClickDetector.Button
-        switch event.type {
-        case .leftMouseDown, .leftMouseUp: button = .left
-        case .rightMouseDown, .rightMouseUp: button = .right
-        default: return
-        }
-        let isDown = event.type == .leftMouseDown || event.type == .rightMouseDown
-        if isDown {
-            if isLocal {
-                guard event.window === iconWindow, !Self.dropRedeliveredReplicaClicks else { return }
-                replicaClicks.deliveredMouseDown(time: event.timestamp)
-                return
-            }
-            // Global monitor events have no window, so `locationInWindow` is in screen coordinates (AppKit, bottom-left origin).
-            let point = ScreenCoordinates.cgPoint(fromAppKit: event.locationInWindow)
-            let control = event.modifierFlags.contains(.control), option = event.modifierFlags.contains(.option)
-            var hit = replicaClicks.globalMouseDown(at: point, time: event.timestamp, button: button, control: control,
-                                                    option: option, replicaIcons: scanner.replicaIconFrames)
-            // A display connected moments ago: its replica may have appeared after the last rescan
-            // (`rescanAfterDisplayChange`). A click in another display's menu bar that misses every known replica is
-            // rare and cheap to double-check.
-            let pointer = NSEvent.mouseLocation
-            if !hit, isInMenuBar(pointer),
-               let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }),
-               (screen.displayID ?? 0) != iconDisplayID {
-                scanner.rescan()
-                hit = replicaClicks.globalMouseDown(at: point, time: event.timestamp, button: button, control: control,
-                                                    option: option, replicaIcons: scanner.replicaIconFrames)
-            }
-            if hit {
-                let active = iconDisplayID ?? 0
-                FrostLog.sections.notice("mouse down on a Menubar Manager icon replica at (\(point.x), \(point.y)); active display \(active)")
-            }
-            return
-        }
-        guard replicaClicks.hasPendingClick else { return }
-        replicaClicks.mouseUp(button: button, time: event.timestamp)
-        replicaClickTask?.cancel()
-        replicaClickTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(ReplicaClickDetector.grace) + .milliseconds(20)) } catch { return }
-            await self?.fireReplicaClickIfDue()
-        }
-    }
-
-    /// The click didn't reach the button within `grace` of mouse-up: wait (up to 0.5 s) for the real window to move
-    /// to the clicked display, then handle it as a click.
-    private func fireReplicaClickIfDue() async {
-        guard let click = replicaClicks.due(now: ProcessInfo.processInfo.systemUptime) else { return }
-        let clock = ContinuousClock()
-        let deadline = clock.now + .milliseconds(500)
-        while iconWindow?.screen?.displayID != click.displayID, clock.now < deadline {
-            do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
-        }
-        let current = iconWindow?.screen?.displayID ?? 0
-        FrostLog.sections.notice(
-            "click on the Menubar Manager icon replica on display \(click.displayID) did not reach the button; handling it (icon on display \(current))")
-        handleIconClick(context: click.isContextClick, option: click.option)
-    }
-
     @objc private func quit() { NSApp.terminate(nil) }
-
 }
 
-/// The H / AH separator status items.
+/// The dividers at one section boundary: a status item and its companion beside it.
 @MainActor
-private final class SeparatorItem {
+private final class DividerItem {
     enum Mode: Equatable {
-        /// Wide push-out separator (`collapseWidth`): pushes everything to the left off screen.
-        case pushOut
-        /// `length = 0`, un-narrowed (16 pt): used for `alwaysHidden` while pushed off screen by `hidden` on macOS 26.
-        /// Keeps the backing store minimal (~16 KB) while preserving safe off-screen drop geometry and replica parity.
-        case compact
-        /// `length = 0`, narrowed to 1 pt where possible (the system leaves a 16 pt gap by default).
-        case zero
-        /// Thin vertical line in the layout editor (`length = 8`).
+        /// `collapseWidth` wide: the section's icons no longer fit in the bar.
+        case collapsed
+        /// As narrow as a slot gets, and invisible.
+        case narrow
+        /// As narrow, with a thin vertical line (the layout editor).
         case line
     }
 
-    static let pushOutLength: CGFloat = PushOutSeparator.maximumLength
-    static let lineLength: CGFloat = 8
-    /// What a divider takes when its section is revealed (macOS 27, `BoundedDivider.revealWidth`).
-    static let revealLength: CGFloat = 0
-
     let item: NSStatusItem
-    let companion: SeparatorItem?
+    let companion: DividerItem?
     let companionName: String?
-    private let backend: MenuBarBackend
     var mode: Mode? {
         didSet {
             companion?.mode = mode
-            if mode != oldValue || mode == .zero { apply() }
+            if mode != oldValue { apply() }
         }
     }
 
-    /// How wide this divider is when it pushes its section out: widest-display width on macOS 26 (`PushOutSeparator`),
-    /// the bounded width on macOS 27 (`BoundedDivider`). Set by the owner before the mode is applied; a width change on
-    /// an already collapsed divider is applied too (the display can change while the sections are collapsed).
-    var collapseWidth: CGFloat = SeparatorItem.pushOutLength {
+    /// How wide this divider is when its section is collapsed (`BoundedDivider`). A change on an already collapsed divider
+    /// is applied too: the display can change while the sections are collapsed.
+    var collapseWidth = BoundedDivider.narrowWidth {
         didSet {
             companion?.collapseWidth = collapseWidth
-            if mode == .pushOut, collapseWidth != oldValue { apply() }
+            if mode == .collapsed, collapseWidth != oldValue { apply() }
         }
     }
 
-    /// Ice's trick: the window's content view has the constraint
-    /// `NSStatusBarContentView.width == button.superview.width + 16`,
-    /// which leaves a 16 pt gap even at length 0. Deactivate it and set the window content width to 1. If it can't
-    /// be found, keep the 16 pt.
-    private var gapConstraint: NSLayoutConstraint?
-    private var resizeObserver: NSObjectProtocol?
-    private var reapplyTimes: [ContinuousClock.Instant] = []
-    private var gaveUpNarrowing = false
-
-    init(autosaveName: String, backend: MenuBarBackend = .windowList, paired: Bool = true,
-         initialLength: CGFloat? = nil) {
-        self.backend = backend
-        companionName = backend == .accessibility && paired ? autosaveName + FrostControlLocator.pairSuffix : nil
-        companion = companionName.map { SeparatorItem(autosaveName: $0, backend: backend, paired: false) }
-        let startLength = initialLength ?? (backend == .accessibility ? Self.lineLength : Self.pushOutLength)
-        collapseWidth = backend == .accessibility ? Self.lineLength : (startLength > 0 ? startLength : Self.pushOutLength)
-        item = NSStatusBar.system.statusItem(withLength: startLength)
+    init(autosaveName: String, paired: Bool = true) {
+        companionName = paired ? autosaveName + OwnItemNames.pairSuffix : nil
+        companion = companionName.map { DividerItem(autosaveName: $0, paired: false) }
+        item = NSStatusBar.system.statusItem(withLength: BoundedDivider.narrowWidth)
         item.autosaveName = autosaveName
         item.isVisible = true
         if let button = item.button {
             button.setAccessibilityLabel(
                 String(localized: "Menubar Manager Separator", comment: "Accessibility label of Menubar Manager's section separator status items"))
             (button.cell as? NSButtonCell)?.highlightsBy = []
-        }
-        if let window = item.button?.window {
-            resizeObserver = NotificationCenter.default.addObserver(
-                forName: NSWindow.didResizeNotification, object: window, queue: .main
-            ) { [weak self] _ in
-                MainActor.assumeIsolated { self?.windowDidResize() }
-            }
         }
     }
 
@@ -1302,74 +873,10 @@ private final class SeparatorItem {
 
     private func apply() {
         guard let mode, let button = item.button else { return }
-        switch mode {
-        case .pushOut:
-            restoreGap()
-            button.image = nil
-            button.isEnabled = false
-            item.length = collapseWidth
-        case .compact:
-            restoreGap()
-            button.image = nil
-            button.isEnabled = false
-            item.length = 0
-        case .line:
-            restoreGap()
-            button.image = Self.lineImage
-            // Keep enabled, or the line is drawn in the faded disabled color; with no action, clicks do nothing.
-            button.isEnabled = true
-            item.length = Self.lineLength
-        case .zero:
-            button.image = nil
-            button.isEnabled = false
-            if backend == .accessibility {
-                // The 26 constraint trick makes AppKit and AX disagree about the slot on 27. Keep the
-                // measured narrow width so reacquisition and own-divider placement address the same item.
-                restoreGap()
-                item.length = BoundedDivider.editingWidth
-                return
-            }
-            item.length = 0
-            narrow()
-        }
-    }
-
-    private func narrow() {
-        guard !gaveUpNarrowing, let button = item.button, let window = button.window else { return }
-        if gapConstraint == nil {
-            gapConstraint = window.contentView?.constraintsAffectingLayout(for: .horizontal)
-                .first { $0.secondItem === button.superview }
-        }
-        guard let gapConstraint else { return }
-        gapConstraint.isActive = false
-        var size = window.frame.size
-        size.width = 1
-        window.setContentSize(size)
-    }
-
-    private func restoreGap() {
-        guard let gapConstraint, !gapConstraint.isActive else { return }
-        gapConstraint.isActive = true
-    }
-
-    /// The system may restore the window to 16 pt when it re-lays out the menu bar: narrow it again in `.zero`.
-    /// If the system reverts it more than 10 times within 1 second, give up narrowing (keep 16 pt) to avoid fighting it.
-    private func windowDidResize() {
-        guard backend == .windowList, mode == .zero, !gaveUpNarrowing,
-              let width = item.button?.window?.frame.width, width > 1 else { return }
-        let now = ContinuousClock.now
-        reapplyTimes = reapplyTimes.filter { now - $0 < .seconds(1) } + [now]
-        if reapplyTimes.count > 10 {
-            gaveUpNarrowing = true
-            restoreGap()
-            return
-        }
-        DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.mode == .zero else { return }
-                self.narrow()
-            }
-        }
+        button.image = mode == .line ? Self.lineImage : nil
+        // Enabled with the line, or it is drawn in the faded disabled color; with no action, clicks do nothing.
+        button.isEnabled = mode == .line
+        item.length = mode == .collapsed ? collapseWidth : BoundedDivider.narrowWidth
     }
 
     /// 1 pt x 14 pt rounded vertical line whose color follows the appearance (`secondaryLabelColor`).

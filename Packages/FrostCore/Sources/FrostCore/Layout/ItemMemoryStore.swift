@@ -1,66 +1,40 @@
 import CoreGraphics
 import Foundation
 
-/// What Frost remembers about menu bar icons across launches, persisted in UserDefaults: the icons seen so far
-/// (`NewItemPlacement`), the section the user keeps each icon in and the icons Frost must move back
-/// (`SectionKeeper`), and the window title last seen with each identity (`IdentityMigration`). `NewItemPlacer` (app
-/// layer) owns one and decides with it; this type holds the persistence and the launch-time migration so that upgrades
-/// from data earlier releases stored can be tested through the same path.
-///
-/// Loading reads every format earlier releases wrote: version 1 (keyed by window title, 0.2.x) is read as legacy
-/// identities when no version 2 data exists, and left in place. Data stored under an older identity (a window title,
-/// an AX description that has changed, a key with live numbers from before they were normalized) is moved to the
-/// current items' identities by `migrateIdentities`, which runs before every decision.
+/// What the app remembers about menu bar icons across launches, persisted in UserDefaults: the icons seen so far, and the
+/// section the user keeps each icon in and the icons to move back (`SectionKeeper`). `NewItemPlacer` (app layer) owns one
+/// and decides with it.
 @MainActor
 public final class ItemMemoryStore {
     private let defaults: UserDefaults
 
-    /// Seen icons (`NewItemPlacement.encode`, version 2: AX-derived identities). Version 1 (`knownItemIdentities`,
-    /// keyed by window title) is read once as legacy identities and left in place.
+    /// Seen icons: a JSON array of `{bundleID, key}`. The suffixes of these keys are format versions.
     private static let knownKey = "knownItemIdentities.v2"
-    private static let knownKeyV1 = "knownItemIdentities"
-    /// Frost's first run (AH seed just written) with no decision made yet: move existing Always Hidden icons to Hidden.
-    private static let firstRunKey = "firstRunPlacementPending"
-    /// The remembered section of each icon (`SectionKeeper.encode`); the suffix is the format version. Version 1 (keyed
-    /// by window title) is read once as legacy identities and left in place.
+    /// The remembered section of each icon (`SectionKeeper.encode`).
     private static let sectionsKey = "itemSections.v2"
-    private static let sectionsKeyV1 = "itemSections.v1"
-    /// The window title last seen with each identity (`IdentityMigration.encodeTitles`).
-    private static let titlesKey = "itemTitles.v1"
-    /// Icons Frost moved out temporarily and must move back (`SectionKeeper.pendingReturns`, `PendingReturn.encode`: the
-    /// remembered sections' format, as 0.3.2 stored it, plus each icon's neighbours): written before the background
-    /// capture moves an item out, removed once it is back.
+    /// Icons moved out temporarily that must go back (`PendingReturn.encode`): written before the move out, removed once
+    /// the icon is back.
     private static let pendingReturnsKey = "pendingItemReturns.v1"
-    /// macOS 27: the seen set covers every icon present when new-icon placement started there
-    /// (`seedArrangedBaseline`). Releases up to 0.4.2 didn't maintain the seen set on 27, so without this every icon
-    /// such a user never arranged would count as a new app's.
+    /// The seen set covers every icon present when new-icon placement started (`seedArrangedBaseline`): without this
+    /// every icon the user never arranged would count as a new app's.
     private static let arrangedBaselineKey = "arrangedNewItemsBaseline.v1"
 
-    /// Icons seen so far; nil means the first scan hasn't happened yet (seeded on the next decision).
+    /// Icons seen so far; nil means the first scan hasn't happened yet (`seedArrangedBaseline`).
     public private(set) var known: Set<ItemIdentity>?
-    /// The remembered sections and this run's observations.
+    /// The remembered sections.
     public private(set) var keeper: SectionKeeper
-    /// The window title last seen with each identity (only readable with Screen Recording): lets remembered state
-    /// follow an item whose AX description changed (`IdentityMigration`).
-    public private(set) var titles: [ItemIdentity: String] = [:]
     /// Returns recorded during this run (`notePendingReturn`); the ones loaded at launch are in `keeper`. Both are
     /// persisted together.
     private var runPendingReturns: [ItemIdentity: PendingReturn] = [:]
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        known = defaults.data(forKey: Self.knownKey).flatMap { try? NewItemPlacement.decode($0) }
-            ?? defaults.data(forKey: Self.knownKeyV1).flatMap { try? NewItemPlacement.decodeLegacy($0) }
+        known = defaults.data(forKey: Self.knownKey)
+            .flatMap { try? JSONDecoder().decode([ItemIdentity].self, from: $0) }.map { Set($0) }
         var memory: [ItemIdentity: MenuBarSection] = [:]
         do {
             if let data = defaults.data(forKey: Self.sectionsKey) {
                 memory = try SectionKeeper.decode(data)
-            } else if let data = defaults.data(forKey: Self.sectionsKeyV1) {
-                memory = try SectionKeeper.decodeLegacy(data)
-                FrostLog.newItems.notice("""
-                    read \(memory.count) remembered section(s) keyed by window title; they move to Accessibility-based \
-                    identities as the items are seen
-                    """)
             }
         } catch {
             FrostLog.newItems.error("failed to read the remembered sections: \(error, privacy: .public)")
@@ -70,82 +44,12 @@ public final class ItemMemoryStore {
             FrostLog.newItems.notice("\(pending.count) item(s) Menubar Manager moved out temporarily before quitting go back")
         }
         keeper = SectionKeeper(memory: memory, pendingReturns: pending)
-        titles = defaults.data(forKey: Self.titlesKey).flatMap { try? IdentityMigration.decodeTitles($0) } ?? [:]
     }
 
-    /// Called by SectionController when it first writes the AH seed.
-    public static func markFirstRun(defaults: UserDefaults) {
-        defaults.set(true, forKey: firstRunKey)
-    }
+    // MARK: - New apps' icons
 
-    /// First run: existing icons are still in Always Hidden and will move to Hidden once Accessibility is granted.
-    public var isFirstRunPlacementPending: Bool {
-        known == nil && defaults.bool(forKey: Self.firstRunKey)
-    }
-
-    // MARK: - Deciding
-
-    /// Moves remembered sections and seen icons stored under an older identity (keyed by window title, or an AX
-    /// description that has since changed) to the identities the current items have, and records the items' window
-    /// titles for the next time (`IdentityMigration`).
-    public func migrateIdentities(_ items: [MenuBarItem]) {
-        let memoryPlan = IdentityMigration.plan(stored: Set(keeper.memory.keys), titles: titles, items: items)
-        if keeper.rekey(memoryPlan) {
-            FrostLog.newItems.notice("moved \(memoryPlan.count) remembered section(s) to the items' current identities")
-            saveSections()
-        }
-        if let known {
-            let knownPlan = IdentityMigration.plan(stored: known, titles: titles, items: items)
-            let migrated = IdentityMigration.apply(knownPlan, to: known)
-            if migrated != known {
-                self.known = migrated
-                saveKnown(migrated)
-            }
-        }
-        let renamed = IdentityMigration.apply(memoryPlan, to: titles)
-        if let updated = IdentityMigration.updatedTitles(renamed, items: items) {
-            saveTitles(updated)
-        } else if renamed != titles {
-            saveTitles(renamed)
-        }
-    }
-
-    /// Decides which new icons to move out of Always Hidden (`NewItemPlacement.decide`, on a collapsed layout) and
-    /// remembers the icons it learned. Items whose app still has title-keyed identities that couldn't be mapped (no
-    /// Screen Recording) count as seen: whether one of them is new can't be told. Ends Frost's first run.
-    public func decideNewItems(layout: MenuBarLayout, items: [MenuBarItem],
-                               considered: Set<CGWindowID>) -> NewItemPlacement.Decision {
-        let firstRun = known == nil && defaults.bool(forKey: Self.firstRunKey)
-        let presumed = known.map { IdentityMigration.presumedKnown(known: $0, items: items) } ?? []
-        let decision = NewItemPlacement.decide(layout: layout, known: known.map { $0.union(presumed) },
-                                               considered: considered, firstRun: firstRun)
-        remember(decision.learned, seeding: known == nil)
-        defaults.removeObject(forKey: Self.firstRunKey)
-        if firstRun, !decision.toMove.isEmpty {
-            FrostLog.newItems.notice("first run: moving \(decision.toMove.count) pre-existing items from Always Hidden to Hidden")
-        }
-        return decision
-    }
-
-    /// Feeds a trustworthy layout to the `SectionKeeper` (`SectionKeeper.observe`; items that may still take over a
-    /// title-keyed remembered section once titles are readable aren't seeded) and saves what changed.
-    public func observeSections(layout: MenuBarLayout, items: [MenuBarItem], obscured: Set<CGWindowID>,
-                                movedByFrost: Set<CGWindowID>, skipping: Set<CGWindowID>, restoreEnabled: Bool,
-                                canMove: Bool) -> SectionKeeper.Outcome {
-        let awaiting = IdentityMigration.awaitingMigration(stored: Set(keeper.memory.keys), items: items)
-        let outcome = keeper.observe(layout: layout, obscured: obscured, movedByFrost: movedByFrost,
-                                     skipping: skipping, awaitingMigration: awaiting,
-                                     restoreEnabled: restoreEnabled, canMove: canMove)
-        if outcome.memoryChanged { saveSections() }
-        if outcome.pendingReturnsChanged { savePendingReturns() }
-        return outcome
-    }
-
-    // MARK: - New apps' icons on macOS 27
-
-    /// macOS 27: completes the seen set with every current icon and every remembered one, once (persisted), so only
-    /// icons that appear after this count as new (`isNewOnArrangedBar`). Moves nothing. Returns whether it seeded (the
-    /// first decision of the first launch that places new icons on 27).
+    /// Completes the seen set with every current icon and every remembered one, once (persisted), so only icons that
+    /// appear after this count as new (`isNewOnArrangedBar`). Moves nothing. Returns whether it seeded.
     @discardableResult
     public func seedArrangedBaseline(_ items: [MenuBarItem]) -> Bool {
         guard !defaults.bool(forKey: Self.arrangedBaselineKey) else { return false }
@@ -157,14 +61,12 @@ public final class ItemMemoryStore {
         return true
     }
 
-    /// macOS 27: whether `item` is a new app's icon: the seen set has been completed (`seedArrangedBaseline`), its
-    /// identity is resolved and unique among `items`, it was never seen and never arranged. Identities that may still
-    /// map to a title-keyed seen icon count as seen (`IdentityMigration.presumedKnown`).
+    /// Whether `item` is a new app's icon: the seen set has been completed (`seedArrangedBaseline`), its
+    /// identity is resolved and unique among `items`, it was never seen and never arranged.
     public func isNewOnArrangedBar(_ item: MenuBarItem, among items: [MenuBarItem]) -> Bool {
-        guard defaults.bool(forKey: Self.arrangedBaselineKey), let known, let identity = item.identity,
-              keeper.memory[identity] == nil, !known.contains(identity),
-              items.filter({ $0.identity == identity }).count == 1 else { return false }
-        return !IdentityMigration.presumedKnown(known: known, items: [item]).contains(identity)
+        guard defaults.bool(forKey: Self.arrangedBaselineKey), let known, let identity = item.identity else { return false }
+        return keeper.memory[identity] == nil && !known.contains(identity)
+            && items.filter { $0.identity == identity }.count == 1
     }
 
     /// Records a new icon's section and marks it as seen. Returns false (nothing recorded) when its identity is
@@ -196,21 +98,6 @@ public final class ItemMemoryStore {
         return true
     }
 
-    /// Records the sections of new icons Frost placed (they belong there until the user moves them).
-    public func recordPlaced(_ placed: [(item: MenuBarItem, section: MenuBarSection)], among items: [MenuBarItem]) {
-        for placement in placed { keeper.record(placement.item, in: placement.section, among: items) }
-        if !placed.isEmpty { saveSections() }
-    }
-
-    /// Restores of these items were attempted (moved or failed): `SectionKeeper.restoreAttempted`.
-    public func restoresAttempted(_ items: [MenuBarItem]) {
-        var returnsChanged = false
-        for item in items {
-            if keeper.restoreAttempted(item.windowID, identity: item.identity) { returnsChanged = true }
-        }
-        if returnsChanged { savePendingReturns() }
-    }
-
     /// Frost is about to move `item` out of its slot in `layout` (trusted, collapsed) temporarily: records that it must go
     /// back there, so that if Frost quits before it can, the next launch moves it back into that slot
     /// (`SectionKeeper.pendingReturns`, `PendingReturn`). Returns the identity recorded (nil: unresolved, shared with
@@ -224,16 +111,10 @@ public final class ItemMemoryStore {
         return identity
     }
 
-    /// The item recorded by `notePendingReturn` is back (or gone).
-    public func clearPendingReturn(_ identity: ItemIdentity?) {
-        guard let identity, runPendingReturns.removeValue(forKey: identity) != nil else { return }
-        savePendingReturns()
-    }
-
-    /// Called only after an observed exact return on the AX backend. Keeps the legacy 26 completion path intact.
+    /// The icon was seen back in its slot, or is gone.
     public func completeVerifiedReturn(_ identity: ItemIdentity) {
         let current = runPendingReturns.removeValue(forKey: identity) != nil
-        let loaded = keeper.restoreAttempted(0, identity: identity)
+        let loaded = keeper.returnCompleted(identity)
         if current || loaded { savePendingReturns() }
     }
 
@@ -252,18 +133,10 @@ public final class ItemMemoryStore {
         }
     }
 
-    private func saveTitles(_ updated: [ItemIdentity: String]) {
-        titles = updated
-        do {
-            defaults.set(try IdentityMigration.encodeTitles(updated), forKey: Self.titlesKey)
-        } catch {
-            FrostLog.newItems.error("failed to save item titles: \(error, privacy: .public)")
-        }
-    }
-
     private func saveKnown(_ identities: Set<ItemIdentity>) {
         do {
-            defaults.set(try NewItemPlacement.encode(identities), forKey: Self.knownKey)
+            let sorted = identities.sorted { ($0.bundleID, $0.key) < ($1.bundleID, $1.key) }
+            defaults.set(try JSONEncoder().encode(sorted), forKey: Self.knownKey)
         } catch {
             FrostLog.newItems.error("failed to save known items: \(error, privacy: .public)")
         }

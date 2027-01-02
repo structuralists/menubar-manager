@@ -25,25 +25,9 @@ public struct ItemImageCacheKey: Hashable, Sendable {
     /// File name stem (without extension):
     /// `<sanitized bundle ID>-<first 16 hex digits of SHA-256(bundle ID + key)>-<appearance>@<scale>x`.
     /// The bundle ID prefix is only for human inspection (keeps only `[A-Za-z0-9._-]`, at most 60 characters);
-    /// uniqueness comes from the hash, and the key (which may contain any characters) only goes into the hash. A legacy
-    /// identity (`title:<title>`) hashes its bare title, which is the name entries written before identity keys had.
+    /// uniqueness comes from the hash, and the key (which may contain any characters) only goes into the hash.
     public var fileStem: String {
         "\(Self.sanitized(identity.bundleID))-\(Self.hash(identity))-\(appearance.rawValue)@\(scale)x"
-    }
-
-    /// Keys an entry for `item` (whose identity this key has) may still be stored under, to move it from on a miss
-    /// (`ItemImageDiskCache.migrate`): the window title of entries from before identity keys existed (readable with
-    /// Screen Recording, which captures need anyway), then the key from before numbers in AX texts were normalized
-    /// (`MenuBarItem.numberedIdentityKey`; found only while the item shows the numbers it had then).
-    public func earlierKeys(of item: MenuBarItem) -> [ItemImageCacheKey] {
-        var identities: [ItemIdentity] = []
-        if !item.windowTitle.isEmpty {
-            identities.append(IdentityMigration.legacy(bundleID: identity.bundleID, title: item.windowTitle))
-        }
-        if let numbered = item.numberedIdentityKey {
-            identities.append(ItemIdentity(bundleID: identity.bundleID, key: numbered))
-        }
-        return identities.map { ItemImageCacheKey(identity: $0, appearance: appearance, scale: scale) }
     }
 
     static let maxPrefixLength = 60
@@ -57,9 +41,7 @@ public struct ItemImageCacheKey: Hashable, Sendable {
     }
 
     static func hash(_ identity: ItemIdentity) -> String {
-        let discriminator = identity.isLegacy
-            ? String(identity.key.dropFirst(IdentityMigration.legacyPrefix.count)) : identity.key
-        let digest = SHA256.hash(data: Data((identity.bundleID + "\u{0}" + discriminator).utf8))
+        let digest = SHA256.hash(data: Data((identity.bundleID + "\u{0}" + identity.key).utf8))
         return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 }
@@ -79,7 +61,7 @@ public struct CachedItemImage: Sendable {
 
 /// Disk cache of menu bar item captures (default `~/Library/Caches/dev.lubelski.menubar-manager/items/`).
 ///
-/// Hidden items that are pushed out can only be captured after a temporary menu bar expand, and the in-memory cache
+/// Hidden items can only be captured after a temporary menu bar expand, and the in-memory cache
 /// is empty after every Frost relaunch. The disk cache means items already captured don't need another expand after
 /// a relaunch. Two files per item: `<fileStem>.png` (the capture) and `<fileStem>.json` (`Metadata`: identity,
 /// appearance, scale, glyph tone and classification, pixel size, last seen time).
@@ -109,10 +91,8 @@ public struct ItemImageDiskCache: Sendable {
     struct Metadata: Codable, Equatable {
         var version: Int
         var bundleID: String
-        /// The identity key (entries written before identity keys existed have none, only `title`).
-        var key: String?
-        /// The window title of entries written before identity keys existed.
-        var title: String?
+        /// The identity key.
+        var key: String
         var appearance: MenuBarAppearance
         var scale: Int
         var tone: GlyphTone
@@ -138,7 +118,6 @@ public struct ItemImageDiskCache: Sendable {
                      now: Date = Date()) throws {
         guard let png = Self.pngData(image) else { throw CocoaError(.fileWriteUnknown) }
         let metadata = Metadata(version: Self.formatVersion, bundleID: key.identity.bundleID, key: key.identity.key,
-                                title: nil,
                                 appearance: key.appearance, scale: key.scale, tone: tone, style: style,
                                 pixelWidth: image.width, pixelHeight: image.height, capturedAt: now, lastSeen: now)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -167,7 +146,7 @@ public struct ItemImageDiskCache: Sendable {
     public func load(_ key: ItemImageCacheKey) -> CachedItemImage? {
         guard let metadata = readMetadata(metadataURL(for: key)),
               metadata.version == Self.formatVersion,
-              metadata.bundleID == key.identity.bundleID, Self.identityKey(of: metadata) == key.identity.key,
+              metadata.bundleID == key.identity.bundleID, metadata.key == key.identity.key,
               metadata.appearance == key.appearance, metadata.scale == key.scale,
               let data = try? Data(contentsOf: imageURL(for: key)),
               let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -175,46 +154,6 @@ public struct ItemImageDiskCache: Sendable {
               image.width == metadata.pixelWidth, image.height == metadata.pixelHeight
         else { return nil }
         return CachedItemImage(image: image, tone: metadata.tone, style: metadata.style)
-    }
-
-    /// The identity key an entry was written for (a legacy entry's is its title as a `title:` key).
-    static func identityKey(of metadata: Metadata) -> String? {
-        metadata.key ?? metadata.title.map { IdentityMigration.legacyPrefix + $0 }
-    }
-
-    /// The entry under `key`, else the first of `earlierKeys` that has one, moved to `key` (`migrate`). Each earlier
-    /// key is tried once: a migration moves the files, so trying the same key again finds nothing. (A lazy
-    /// `compactMap(...).first` evaluates its closure twice and crashed on exactly that.)
-    public func load(_ key: ItemImageCacheKey, migratingFrom earlierKeys: [ItemImageCacheKey],
-                     now: Date = Date()) -> CachedItemImage? {
-        if let cached = load(key) { return cached }
-        for earlier in earlierKeys {
-            if let migrated = migrate(from: earlier, to: key, now: now) { return migrated }
-        }
-        return nil
-    }
-
-    /// Reads the entry of `legacy` (an identity keyed by window title, from before identity keys existed) and moves it
-    /// to `key`: the next lookup finds it under the item's current identity. Returns nil (and changes nothing) when
-    /// `legacy` has no valid entry.
-    public func migrate(from legacy: ItemImageCacheKey, to key: ItemImageCacheKey,
-                        now: Date = Date()) -> CachedItemImage? {
-        guard let cached = load(legacy), var metadata = readMetadata(metadataURL(for: legacy)),
-              let png = try? Data(contentsOf: imageURL(for: legacy)) else { return nil }
-        metadata.key = key.identity.key
-        metadata.title = nil
-        metadata.lastSeen = now
-        do {
-            try png.write(to: imageURL(for: key), options: .atomic)
-            try Self.encoder.encode(metadata).write(to: metadataURL(for: key), options: .atomic)
-        } catch {
-            return cached
-        }
-        // Both keys name the same files only if the new key is spelled exactly like the old title.
-        guard legacy.fileStem != key.fileStem else { return cached }
-        try? FileManager.default.removeItem(at: metadataURL(for: legacy))
-        try? FileManager.default.removeItem(at: imageURL(for: legacy))
-        return cached
     }
 
     // MARK: - Pruning

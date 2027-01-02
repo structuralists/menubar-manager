@@ -26,8 +26,8 @@ public enum AXExtrasReader {
     }
 
     /// Running apps with a bundle ID, skipping this process: AX messages sent to yourself short-circuit in-process
-    /// on the calling thread (on the main thread they may wait out the full timeout). Frost's own items get their
-    /// ownership directly from `MenuBarItemScanner.ownWindowIDs`.
+    /// on the calling thread (on the main thread they may wait out the full timeout). Frost's own items come
+    /// from `MenuBarItemScanner.ownItems`.
     @MainActor
     public static func runningApps() -> [RunningApp] {
         let ownPID = ProcessInfo.processInfo.processIdentifier
@@ -77,40 +77,23 @@ public enum AXExtrasReader {
             offset += children.count
             let keys = StableIdentityKeysByProcess.shared.keys(pid: app.pid, for: children, derived: derived,
                                                                byOrder: own, isComplete: isComplete)
-            let numberedKeys = ItemIdentityKey.numberedKeys(for: read.map(\.attributes))
-            for (child, (key, numberedKey)) in zip(read, zip(keys, numberedKeys)) {
+            for (child, key) in zip(read, keys) {
                 guard let frame = child.frame else { continue }
                 // Icon items usually describe themselves; text items (no image) often have only a title.
                 let description = (child.description?.isEmpty ?? true) ? child.title : child.description
                 result.append(AXItemInfo(bundleID: app.bundleID, pid: app.pid, frame: frame, description: description,
                                          title: child.title, identifier: child.attributes.identifier,
-                                         identityKey: key,
-                                         numberedIdentityKey: numberedKey == key ? nil : numberedKey))
+                                         identityKey: key))
             }
         }
         return result
     }
 
-    /// Finds the AX element matching the given frame (for AXPress), using the same matching rule as ownership
-    /// merging; returns nil if there is no eligible candidate. Callable from any thread (ItemClicker calls it on a
-    /// background thread so a hung target app doesn't block the main thread).
-    public static func element(pid: pid_t, matching frame: CGRect) -> AXUIElement? {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, messagingTimeout)
-        guard let bar: AXUIElement = copy(app, kAXExtrasMenuBarAttribute),
-              let children: [AXUIElement] = copy(extrasBar(bar), kAXChildrenAttribute) else { return nil }
-        let frames = children.map { child in
-            AXUIElementSetMessagingTimeout(child, messagingTimeout)
-            return self.frame(of: child) ?? .zero
-        }
-        return AXItemMatcher.bestMatch(for: frame, among: frames).map { children[$0] }
-    }
-
     /// Finds the AX element of the extra whose identity key is `identityKey` (`ItemIdentityKey`).
     ///
-    /// On macOS 27 a menu bar item that the bar isn't drawing keeps reporting its previous frame, so matching by
-    /// frame (`element(pid:matching:)`) can find a *different* item that now sits there. The identity, derived from
-    /// the app's whole list of extras, does not move. Callable from any thread.
+    /// A menu bar item that the bar isn't drawing keeps reporting its previous frame, so matching by frame can find a
+    /// *different* item that now sits there. The identity, derived from the app's whole list of extras, does not move.
+    /// Callable from any thread.
     public static func element(pid: pid_t, identityKey: String) -> AXUIElement? {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, messagingTimeout)
@@ -129,10 +112,10 @@ public enum AXExtrasReader {
     }
 
     /// Whether the menu bar item with `identityKey` of `pid` really is the thing drawn at `point` (CG global
-    /// coordinates) — the check that has to pass before Frost posts a synthesized ⌘ mouse-down there.
+    /// coordinates) — the check that has to pass before Frost clicks there.
     ///
-    /// A ⌘-drag on macOS 27 starts on the item itself, and an item the bar isn't drawing keeps reporting the frame it
-    /// had before it left: posting at that frame would press whatever *is* there, which may be another app's item.
+    /// An item the bar isn't drawing keeps reporting the frame it had before it left: clicking at that frame
+    /// would press whatever *is* there, which may be another app's item.
     /// So the item is resolved by identity first (`element(pid:identityKey:)`), and the element the system reports at
     /// the point has to be that element — or one of its descendants, since the extras element usually contains the
     /// button that is actually drawn. Anything that cannot be established returns false (the caller then posts
@@ -151,20 +134,6 @@ public enum AXExtrasReader {
             element = parent
         }
         return false
-    }
-
-    /// The process that owns the element the system reports at `point`, or nil when it can't be read. Used for
-    /// Frost's own status items, whose Accessibility labels are localized ("Frost Separator") rather than identifying:
-    /// the point is over one of them exactly when the system reports a Frost element there.
-    public static func processAt(_ point: CGPoint) -> pid_t? {
-        var hit: AXUIElement?
-        let systemWide = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(systemWide, messagingTimeout)
-        guard AXUIElementCopyElementAtPosition(systemWide, Float(point.x), Float(point.y), &hit) == .success,
-              let element = hit else { return nil }
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success else { return nil }
-        return pid
     }
 
     /// How far up from the element the system reports at a point Frost looks for the extras element itself (the

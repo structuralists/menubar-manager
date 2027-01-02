@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         FrostLog.app.notice("Menubar Manager \(version, privacy: .public) launched")
-        let model = AppModel(backend: RunningOS.backend)
+        let model = AppModel(isMenuBarSupported: RunningOS.isMenuBarSupported)
         self.model = model
         model.showSettings = { [unowned model] tab in SettingsWindowController.show(model: model, tab: tab) }
         model.isLayoutEditorWindowKey = { SettingsWindowController.isWindowKey }
@@ -46,9 +46,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// An unsupported macOS (`PlatformSupport`): Frost leaves the menu bar alone. No Frost Bar, no
-    /// new-item placement or section memory, no scanning, no separators: only the snowflake, whose menu shows the
-    /// notice next to Settings…, Check for Updates… and Quit. Sparkle keeps running, so a release that supports this macOS can arrive. Permission onboarding doesn't run (permissions change
-    /// nothing here); anything that would open it shows the notice in Settings → About instead, and
+    /// new-item placement or section memory, no scanning, no dividers: only the snowflake, whose menu shows the
+    /// notice next to Settings…, Check for Updates… and Quit. Sparkle keeps running, so a release that supports this
+    /// macOS can arrive. Permission onboarding doesn't run (permissions change nothing here); anything that would open it shows the notice in Settings → About instead, and
     /// `hasCompletedOnboarding` stays as it is for that release.
     private func startUnsupported(_ model: AppModel, menus: (menu: NSMenu, windowsMenu: NSMenu)) {
         FrostLog.app.notice("""
@@ -68,7 +68,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Termination
 
     /// Quitting must never leave an icon temporarily moved into the Visible section (the system has already
-    /// remembered its new position), nor exit in the middle of a ⌘-drag.
+    /// remembered its new position), nor exit in the middle of a move.
     ///
     /// - First `ItemMover.beginShutdown()`: from now on no new move transaction can start (a queued editor drop, a
     ///   new-item placement, …); only the move-back work below may.
@@ -79,8 +79,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// - While shutting down every move makes a single attempt (`ItemMover.shutdownMaxAttempts`): the worst case
     ///   (an interrupted move-out, a move-back to the anchor then to the section boundary, and one retry of both) is
     ///   about 4.5 s, below `terminationGrace`. An icon still out then goes back at the next launch: its return was
-    ///   recorded before the move out (`SectionKeeper.pendingReturns`). After the grace period Frost quits anyway, but never while a synthetic event sequence is being posted (`SyntheticEventGate`), so the
-    ///   mouse-up and the cursor restore are never left pending.
+    ///   recorded before the move out (`SectionKeeper.pendingReturns`). After the grace period Frost
+    ///   quits anyway, but never while a synthetic event sequence is being posted (`SyntheticEventGate`), so the mouse-up
+    ///   and the cursor restore are never left pending.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let model, let frostBar else { return .terminateNow }
         model.mover.beginShutdown()

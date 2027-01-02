@@ -1,7 +1,7 @@
 import Synchronization
 
-/// Counts synthetic event sequences being posted right now (a ⌘-drag's mouse-down → mouse-up → cursor restore, a
-/// forwarded click). Posting runs on background threads; quitting checks `isPosting` so the process never exits
+/// Counts synthetic event sequences being posted right now (a click's mouse-down → mouse-up → cursor
+/// restore). Posting runs on background threads; quitting checks `isPosting` so the process never exits
 /// between a mouse-down and its mouse-up, or before the cursor is restored.
 public enum SyntheticEventGate {
     private static let inFlight = Mutex(0)

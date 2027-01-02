@@ -6,35 +6,6 @@ import AppKit
     typealias W = ItemClicker.WindowInfo
     let app: pid_t = 500
 
-    @Test func pressDispositionFollowsSpikeFindings() {
-        // AXPress on an NSMenu item blocks and then returns cannotComplete, but the menu is already open →
-        // treat as delivered; no extra click.
-        #expect(ItemClicker.pressDisposition(.success) == .delivered)
-        #expect(ItemClicker.pressDisposition(.cannotComplete) == .delivered)
-        for e: AXError in [.actionUnsupported, .attributeUnsupported, .noValue, .invalidUIElement, .failure] {
-            #expect(ItemClicker.pressDisposition(e) == .fallBackToEvent)
-        }
-        for e: AXError in [.apiDisabled, .illegalArgument, .notImplemented] {
-            #expect(ItemClicker.pressDisposition(e) == .failed)
-        }
-    }
-
-    @Test func appleSystemItemsAreClickedWithAnEventNotAXPress() {
-        // Measured in a VM: Spotlight's status item returns .success for AXPress but does nothing (a real click
-        // opens Spotlight).
-        // Other system items can't all be verified: every com.apple.* item uses a HID click directly.
-        for id in ["com.apple.Spotlight", "com.apple.controlcenter", "com.apple.TextInputMenuAgent",
-                   "com.apple.systemuiserver"] {
-            #expect(!ItemClicker.acceptsAXPress(bundleID: id), "\(id)")
-        }
-        #expect(ItemClicker.acceptsAXPress(bundleID: "dev.lubelski.menubar-manager.FakeItems"))
-        // Prefix only: third-party apps with "apple" in the name, and "com.apple" without the dot, don't count.
-        #expect(ItemClicker.acceptsAXPress(bundleID: "com.applecorp.Tool"))
-        #expect(ItemClicker.acceptsAXPress(bundleID: "org.example.apple"))
-        #expect(ItemClicker.acceptsAXPress(bundleID: "com.apple"))
-        #expect(ItemClicker.acceptsAXPress(bundleID: nil))
-    }
-
     @Test func parsesWindowInfoDictionaries() {
         let list: [[String: Any]] = [
             [kCGWindowNumber as String: 42, kCGWindowLayer as String: 101, kCGWindowOwnerPID as String: 500],
@@ -335,22 +306,5 @@ import AppKit
         let hidden = MenuBarItem(windowID: 1, frame: CGRect(x: -3487, y: 0, width: 29, height: 39), isOnScreen: false,
                                  windowTitle: "Item-0", bundleID: "com.example", pid: 500, axDescription: nil)
         await #expect(throws: ItemClickError.notOnScreen) { try await ItemClicker.click(hidden) }
-    }
-
-    /// The press used on macOS 27 (a hidden item is clicked through its Accessibility element, there is nothing to
-    /// click at a position): only a delivered press counts.
-    ///
-    /// `.cannotComplete` means the menu it opened is in its tracking loop and is a success; anything else means the
-    /// item was *not* pressed, and reporting that as a delivered click made the Frost Bar wait for a presentation that
-    /// could never open.
-    @Test func onlyADeliveredPressCountsAsPressed() {
-        #expect(ItemClicker.pressWasDelivered(.success))
-        #expect(ItemClicker.pressWasDelivered(.cannotComplete))
-        #expect(!ItemClicker.pressWasDelivered(.actionUnsupported))
-        #expect(!ItemClicker.pressWasDelivered(.attributeUnsupported))
-        #expect(!ItemClicker.pressWasDelivered(.invalidUIElement))
-        #expect(!ItemClicker.pressWasDelivered(.noValue))
-        #expect(!ItemClicker.pressWasDelivered(.failure))
-        #expect(!ItemClicker.pressWasDelivered(.apiDisabled))
     }
 }

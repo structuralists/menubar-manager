@@ -6,32 +6,23 @@ import SwiftUI
 /// that is nothing at all.
 enum RunningOS {
     /// Environment variable `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (Debug builds, VM testing only): behave as on an
-    /// unsupported macOS version, so the notice-only mode can be exercised in the macOS 26 VM.
+    /// unsupported macOS version, so the notice-only mode can be exercised.
     #if DEBUG
     private static let simulated = ProcessInfo.processInfo.environment["MENUBAR_MANAGER_TEST_UNSUPPORTED_OS"] == "1"
     #else
     private static let simulated = false
     #endif
 
-    /// The backend for the running macOS (26: window list; 27: Accessibility; anything else: notice only).
-    static let backend = PlatformSupport.backend(osVersion: ProcessInfo.processInfo.operatingSystemVersion,
-                                                 simulateUnsupported: simulated)
-
-    /// Whether Frost manages the menu bar in this process.
-    static var isMenuBarSupported: Bool { backend.managesMenuBar }
-
-    /// Whether Frost can capture icon images on this macOS: both backends can — macOS 26 captures each status item
-    /// window, macOS 27 captures the menu bar strip once and lifts each item's glyph out of it
-    /// (`StripGlyphExtraction`). Everything that offers Screen Recording reads this, so Frost never asks for a
-    /// permission it cannot use.
-    static var usesScreenRecording: Bool { backend.managesMenuBar }
+    /// Whether the menu bar is managed in this process.
+    static let isMenuBarSupported = PlatformSupport.isMenuBarSupported(
+        osVersion: ProcessInfo.processInfo.operatingSystemVersion, simulateUnsupported: simulated)
 
     /// Whether this macOS splits third-party Accessibility grants into Privacy & Security → System & App Protection
     /// Override (macOS 27.3+), instead of listing utilities in the assistive-only Accessibility pane.
     static let usesSystemProtectionOverride = PlatformSupport.usesSystemProtectionOverride(
         osVersion: ProcessInfo.processInfo.operatingSystemVersion)
 
-    /// "26.6.2" (for the log).
+    /// "27.2.1" (for the log).
     static var versionDescription: String {
         PlatformSupport.describe(ProcessInfo.processInfo.operatingSystemVersion)
     }

@@ -94,18 +94,3 @@ struct IconClickWhileEditingTests {
         #expect(IconClickWhileEditing.decide(editorWindowIsKey: false) == .yieldEditor)
     }
 }
-
-struct LingerReturnAnchorTests {
-    @Test func iconTakesTheRightEdgeOfItsNeighbor() {
-        let icon = CGRect(x: 1390, y: 0, width: 30, height: 24)
-        let item = CGRect(x: 1424, y: 0, width: 36, height: 24)
-        #expect(LingerReturnAnchor.iconMaxX(icon: icon, item: item) == 1460)
-    }
-
-    @Test func notTheNeighborGivesNoPrediction() {
-        let icon = CGRect(x: 1390, y: 0, width: 30, height: 24)
-        #expect(LingerReturnAnchor.iconMaxX(icon: icon, item: CGRect(x: 1500, y: 0, width: 36, height: 24)) == nil)
-        #expect(LingerReturnAnchor.iconMaxX(icon: icon, item: CGRect(x: 1300, y: 0, width: 36, height: 24)) == nil)
-        #expect(LingerReturnAnchor.iconMaxX(icon: icon, item: CGRect(x: 1424, y: 0, width: 0, height: 24)) == nil)
-    }
-}

@@ -11,9 +11,7 @@ import Foundation
 /// right neighbour, else right of the left neighbour, else the section boundary (`SectionKeeper.destination`), each only
 /// while that neighbour is still in the section and its identity names a single item.
 ///
-/// Persisted as 0.3.2 stored a pending return (`{bundleID, key, section}`), with optional `right` / `left` neighbour
-/// identities: 0.3.2's data reads as returns to the section's edge, and 0.3.2 reads this format (ignoring the
-/// neighbours) after a downgrade.
+/// Persisted as a remembered section is (`{bundleID, key, section}`), with optional `right` / `left` neighbours.
 public struct PendingReturn: Hashable, Sendable {
     public var section: MenuBarSection
     /// The icon immediately right of it in `section` (nil: none, or not uniquely identifiable).
@@ -42,15 +40,6 @@ public struct PendingReturn: Hashable, Sendable {
             return PendingReturn(section: section, rightNeighbour: neighbour(1), leftNeighbour: neighbour(-1))
         }
         return nil
-    }
-
-    /// The move that puts the icon (`itemID`, now elsewhere) back into its slot in `layout` (the current one).
-    public func destination(for itemID: CGWindowID, in layout: MenuBarLayout,
-                            controls: FrostControlWindows) -> MoveDestination {
-        let unique = Self.uniqueIdentities(in: [section: layout[section, default: []].filter { $0.windowID != itemID }])
-        if let right = rightNeighbour.flatMap({ unique[$0] }) { return .leftOf(right) }
-        if let left = leftNeighbour.flatMap({ unique[$0] }) { return .rightOf(left) }
-        return SectionKeeper.destination(for: section, controls: controls)
     }
 
     /// Resolve persisted identities to this process's handles, retaining both exact-neighbour alternatives.
@@ -83,8 +72,7 @@ public struct PendingReturn: Hashable, Sendable {
         var left: ItemIdentity?
     }
 
-    /// A JSON array of `{bundleID, key, section, right?, left?}` sorted by bundleID, then key (stable contents); an entry
-    /// without neighbours is exactly what 0.3.2 stored.
+    /// A JSON array of `{bundleID, key, section, right?, left?}` sorted by bundleID, then key (stable contents).
     public static func encode(_ returns: [ItemIdentity: PendingReturn]) throws -> Data {
         let entries = returns
             .map { Entry(bundleID: $0.key.bundleID, key: $0.key.key, section: $0.value.section,
@@ -93,7 +81,6 @@ public struct PendingReturn: Hashable, Sendable {
         return try JSONEncoder().encode(entries)
     }
 
-    /// Reads `encode`'s format and 0.3.2's (no neighbours: back to the section's edge).
     public static func decode(_ data: Data) throws -> [ItemIdentity: PendingReturn] {
         let entries = try JSONDecoder().decode([Entry].self, from: data)
         return Dictionary(entries.map {

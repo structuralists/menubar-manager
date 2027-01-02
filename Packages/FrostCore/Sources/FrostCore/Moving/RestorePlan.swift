@@ -26,7 +26,7 @@ public struct RestorePlan: Hashable, Sendable {
     /// The section boundary (the last candidate; always present).
     public var boundary: MoveDestination { candidates[candidates.count - 1] }
 
-    /// `layout` is the layout before the item was moved out (while collapsed, so positions are trustworthy).
+    /// `layout` is the layout before the item was moved out .
     /// Returns nil if the item is in the visible section or not in the layout (no move needed).
     public static func make(for itemID: CGWindowID, in layout: MenuBarLayout,
                             controls: FrostControlWindows) -> RestorePlan? {
@@ -63,14 +63,5 @@ public struct RestorePlan: Hashable, Sendable {
         case .rightOf(let anchor):
             return index > 0 && ids[index - 1] == anchor
         }
-    }
-
-    /// The one move that puts the item back into its slot when a move back left it elsewhere (e.g. at the section's
-    /// edge after its anchor move failed, or one slot off after the user's click cut the ⌘-drag short): nil when it
-    /// is in place, gone (its app quit) or `layout` is unavailable.
-    public func correction(in layout: MenuBarLayout) -> MoveDestination? {
-        guard !layout.isEmpty, layout.values.joined().contains(where: { $0.windowID == itemID }),
-              !isInPlace(in: layout) else { return nil }
-        return destination(in: layout)
     }
 }

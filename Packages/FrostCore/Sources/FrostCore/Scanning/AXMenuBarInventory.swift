@@ -1,22 +1,17 @@
 import CoreGraphics
 import Foundation
 
-/// Builds the menu bar item list on macOS 27 out of Accessibility, where there are no per-item status windows
-/// (`MenuBarBackend.accessibility`).
+/// Builds the menu bar item list out of Accessibility.
 ///
-/// On macOS 26 every status item is its own layer-25 window and `MenuBarItemScanner` reads CGWindowList, resolving
-/// the owner through AX. On 27 `MenuBarAgent` draws the whole bar, so the window list has nothing to offer: the
-/// extras' identities and geometry come from `kAXExtrasMenuBarAttribute` (`AXExtrasReader`), and the items keep
-/// being addressed by a *synthesized* window ID, so everything above this file (sections, the layout editor, the
-/// Frost Bar, captures) works on the same `MenuBarItem` values as on 26.
+/// On macOS 27 `MenuBarAgent` draws the whole bar, so there are no per-item windows: the extras' identities and geometry
+/// come from `kAXExtrasMenuBarAttribute` (`AXExtrasReader`), and each item is addressed by a *synthesized* window ID.
 ///
-/// Two things differ from 26 and are deliberately not hidden from the user:
-/// - the synthesized IDs are derived from the item's identity (`ItemIdentityKey`) instead of being handed out by the
-///   window server, so they are stable across scans but mean nothing to the system;
+/// Two things to know about them:
+/// - the synthesized IDs are derived from the item's identity (`ItemIdentityKey`), so they are stable across scans but mean nothing to the system;
 /// - an item that is not drawn (pushed off the bar by a divider, see `BoundedDivider`) keeps reporting its previous
 ///   geometry for a while, so `isOnScreen` is a geometry estimate, never proof.
 public enum AXMenuBarInventory {
-    /// One of Frost's own status items. On 27 they are real `NSStatusItem`s of this process, so their frames come
+    /// One of Frost's own status items. They are real `NSStatusItem`s of this process, so their frames come
     /// from AppKit directly (`button.window.frame`, converted to CG coordinates) and need no AX read.
     public struct OwnItem: Hashable, Sendable {
         /// The item's autosave name, which also becomes its identity (`ownWindowID`).
@@ -68,7 +63,7 @@ public enum AXMenuBarInventory {
 
         for item in axItems {
             let id = windowID(bundleID: item.bundleID, identityKey: item.identityKey ?? "idx:?", pid: item.pid)
-            // A title is what `SystemItemRules` falls back to when there is no AX identifier; on 27 it is also the
+            // A title is what `SystemItemRules` falls back to when there is no AX identifier; it is also the
             // only human-readable name some items have, so the description is used when there is no title.
             let title = (item.title?.isEmpty == false) ? item.title! : (item.description ?? "")
             windows.append(RawStatusWindow(windowID: id, frame: item.frame, title: title,

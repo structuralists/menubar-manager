@@ -29,25 +29,4 @@ import Testing
         #expect(!none.canManageItems && !none.canCaptureImages)
         #expect(!none.suggestsScreenRecording)
     }
-
-    /// A macOS version where Frost has no captures (`MenuBarBackend`): a Screen Recording grant must not turn the
-    /// capture path on, and the UI must not suggest granting it either. This is the rule that was
-    /// documented but not enforced until the capability itself carried it.
-    @Test func aGrantDoesNotEnableCapturesWhereTheyAreNotSupported() {
-        let granted = PermissionCapabilities(accessibility: true, screenRecording: true, capturesSupported: false)
-        #expect(granted.canManageItems)
-        #expect(!granted.canCaptureImages)
-        #expect(!granted.suggestsScreenRecording)
-    }
-
-    /// The same permissions where captures *are* supported behave as before.
-    @Test func aGrantEnablesCapturesWhereTheyAreSupported() {
-        let granted = PermissionCapabilities(accessibility: true, screenRecording: true, capturesSupported: true)
-        #expect(granted.canCaptureImages)
-        #expect(!granted.suggestsScreenRecording)
-
-        let missing = PermissionCapabilities(accessibility: true, screenRecording: false, capturesSupported: true)
-        #expect(!missing.canCaptureImages)
-        #expect(missing.suggestsScreenRecording)
-    }
 }

@@ -2,7 +2,7 @@ import CoreGraphics
 import Testing
 @testable import FrostCore
 
-/// The macOS 27 sections (`ArrangedLayout`): what the user arranged, never what geometry suggests.
+/// The sections (`ArrangedLayout`): what the user arranged, never what geometry suggests.
 @Suite struct ArrangedLayoutTests {
     private func item(_ id: CGWindowID, x: CGFloat, bundle: String = "com.example.app",
                       key: String = "desc:Icon") -> MenuBarItem {

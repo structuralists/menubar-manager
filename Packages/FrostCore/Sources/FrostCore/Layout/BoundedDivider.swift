@@ -1,12 +1,10 @@
 import CoreGraphics
 
-/// How wide Frost's own dividers are on macOS 27, where hiding works differently from macOS 26.
+/// How wide Frost's own dividers are.
 ///
-/// On 26 a separator set to `length = 10_000` is clamped by the system to a 5016 pt window, which pushes every item
-/// on its left off screen — a hard boundary. On 27 that separator is dropped from the bar and comes back reordered,
-/// so Frost uses `NSStatusItem`s of a **bounded** width instead: the trailing area is right-aligned, a wide own item
-/// consumes its width there, and the items that no longer fit leave the bar (the system may offer an
-/// overflow chevron).
+/// macOS drops a very wide status item from the bar, so hiding uses items of a **bounded** width: the trailing area is
+/// right-aligned, a wide own item consumes its width there, and the items that no longer fit leave the bar (the system
+/// may offer an overflow chevron).
 ///
 /// Each boundary uses a pair, placed together immediately after its configured section. A single wide item at
 /// the far left merely consumes capacity and can leave configured Hidden icons visible. Pair requests stay below
@@ -23,12 +21,9 @@ public enum BoundedDivider {
         return width >= minimumUsefulWidth ? width : nil
     }
 
-    /// The measured narrow slot on 27. Do not apply the 26 window-constraint trick: it makes AppKit's frame
-    /// disagree with the item actually hit in the menu bar.
-    public static let revealWidth: CGFloat = 8
-
-    /// The thin vertical line the layout editor shows for a divider (`length = 8`), as on macOS 26.
-    public static let editingWidth: CGFloat = 8
+    /// The narrowest a divider gets, also the thin vertical line the layout editor shows. A status item has no smaller
+    /// slot, and narrowing its window further makes AppKit's frame disagree with the item in the menu bar.
+    public static let narrowWidth: CGFloat = 8
 
     public static let absoluteCap: CGFloat = 600
     static let margin: CGFloat = 32

@@ -5,9 +5,6 @@ public enum ItemClickError: Error, Equatable, Sendable {
     /// The item is not on screen (pushed off or under the notch): its menu would open off screen and a popover
     /// would be clamped to the left edge. Move it on screen before clicking.
     case notOnScreen
-    /// AXPress returned an error that can neither be treated as delivered nor safely fall back to a CGEvent
-    /// click (e.g. `.apiDisabled`).
-    case pressFailed(AXError)
 }
 
 /// Result of `waitForPresentationToClose`.
@@ -58,85 +55,17 @@ public struct OwnerWindowFrames: Equatable, Sendable {
     }
 }
 
-/// Clicks menu bar items and detects when their menu / popover closes (implemented per macos-behavior.md,
-/// "Task 11").
+/// Clicks menu bar items and detects when their menu / popover closes.
 public enum ItemClicker {
-    /// A plain HID click on macOS 27, only after reacquiring and positively hit-testing the exact AX identity.
-    /// Synthetic inventory handles must never be used as event-routing window IDs.
+    /// A HID click at the item's centre, only after its identity was positively hit-tested there.
     @concurrent
-    public static func clickVerified(_ item: MenuBarItem, kind: ForwardedClick = .primary) async throws {
+    public static func click(_ item: MenuBarItem, kind: ForwardedClick = .primary) async throws {
         guard let pid = item.pid, let identity = item.identityKey, CGPreflightPostEventAccess() else {
             throw ItemClickError.notOnScreen
         }
         let point = CGPoint(x: item.frame.midX, y: item.frame.midY)
         guard AXExtrasReader.isItemAt(point, pid: pid, identityKey: identity) else { throw ItemClickError.notOnScreen }
-        postClick(at: point, windowID: 0, kind: kind)
-    }
-    /// Clicks an **on-screen** item. Prefers AXPress (background thread, 0.25 s messaging timeout); both
-    /// `.success` and `.cannotComplete` count as delivered (once NSMenu enters its tracking loop the AX reply
-    /// gets stuck, but the menu is already open; posting an extra CGEvent click then would close the menu).
-    /// Falls back to a CGEvent click only when AX is explicitly unsupported or the AX element can't be found.
-    ///
-    /// Items in Frost's own process always use CGEvent: AXPress against our own process short-circuits on the
-    /// calling thread (returns failure, or crashes when running a `@MainActor` action on a background thread).
-    /// Apple system items (`com.apple.*`, see `acceptsAXPress`) also go straight to CGEvent.
-    ///
-    /// `forceEvent: true` skips AXPress and posts a CGEvent click directly: used to close a menu that is
-    /// already open (AX messages are stuck during menu tracking so AXPress has no effect; a mouse click ends
-    /// tracking).
-    ///
-    /// `kind`: a secondary (right) click or an Option click is always a HID CGEvent (AXPress has no button or
-    /// modifiers; AXShowMenu carries no mouse event either, while apps that show a separate right-click menu decide
-    /// by the current event's type / flags).
-    @concurrent
-    public static func click(_ item: MenuBarItem, kind: ForwardedClick = .primary,
-                             forceEvent: Bool = false) async throws {
-        guard item.isOnScreen else { throw ItemClickError.notOnScreen }
-        if !forceEvent, !kind.requiresEvent, acceptsAXPress(bundleID: item.bundleID), let pid = item.pid, pid != getpid() {
-            let frame = item.frame
-            let error: AXError? = await Task.detached {
-                guard let element = AXExtrasReader.element(pid: pid, matching: frame) else { return nil }
-                AXUIElementSetMessagingTimeout(element, AXExtrasReader.messagingTimeout)
-                return AXUIElementPerformAction(element, kAXPressAction as CFString)
-            }.value
-            if let error {
-                switch pressDisposition(error) {
-                case .delivered: return
-                case .fallBackToEvent: break
-                case .failed: throw ItemClickError.pressFailed(error)
-                }
-            }
-        }
-        let point = CGPoint(x: item.frame.midX, y: item.frame.midY)
-        let windowID = item.windowID
-        await Task.detached { postClick(at: point, windowID: windowID, kind: kind) }.value
-    }
-
-    /// Clicks a menu bar item the bar isn't drawing, addressed by its Accessibility identity (macOS 27).
-    ///
-    /// A hidden item has no usable frame — the system keeps reporting where it was, which may be where a *different*
-    /// item now is — so `click(_:)` can't be used; the item's own element can still be pressed, and its menu opens
-    /// where the icon would be. Only a primary click: AXPress carries no button and no modifiers, so secondary and
-    /// Option clicks are not available this way.
-    @concurrent
-    public static func press(pid: pid_t, identityKey: String) async throws {
-        let error: AXError? = await Task.detached {
-            guard let element = AXExtrasReader.element(pid: pid, identityKey: identityKey) else { return nil }
-            AXUIElementSetMessagingTimeout(element, AXExtrasReader.messagingTimeout)
-            return AXUIElementPerformAction(element, kAXPressAction as CFString)
-        }.value
-        guard let error else { throw ItemClickError.pressFailed(.invalidUIElement) }
-        guard pressWasDelivered(error) else { throw ItemClickError.pressFailed(error) }
-    }
-
-    /// Whether an AXPress result means the item was actually pressed.
-    ///
-    /// Only `.delivered` (`.success`, or `.cannotComplete` while the menu it opened is in its tracking loop) counts.
-    /// `click` falls back to a CGEvent click when AXPress is unsupported, but there is nothing to click there: the
-    /// item isn't drawn in the bar at all, so an undelivered press means the click did not happen and the caller must
-    /// not report it as delivered and wait for a presentation that never opens.
-    public static func pressWasDelivered(_ error: AXError) -> Bool {
-        pressDisposition(error) == .delivered
+        postClick(at: point, kind: kind)
     }
 
     /// Call before clicking to record the IDs of all current on-screen windows as the baseline.
@@ -146,15 +75,7 @@ public enum ItemClicker {
 
     /// Presentation windows currently on screen that are outside the baseline and owned by `ownerPID` (menus
     /// at 101, popovers at 25, etc.; layer < 500, status item windows excluded).
-    /// Used to spot menus opened by accident during a move: the mouse-down of a ⌘-drag occasionally makes the
-    /// target item open its menu (at its pre-move position).
-    /// Unlike `waitForPresentationToClose`, ownership must match here (other apps' menus don't count), to avoid
-    /// a misdetection followed by an extra click.
-    ///
-    /// The baseline usually holds only on-screen windows (`onscreenWindowIDs()`), so the moved item's own status
-    /// window, off screen before the move, is not in it. On macOS 26 all status windows belong to Control Center,
-    /// so unless every status window is excluded, Control Center's own items (whose AX pid is also Control
-    /// Center) would always mistake their own window for an "accidentally opened menu".
+    /// Unlike `waitForPresentationToClose`, ownership must match here: other apps' menus don't count.
     public static func newWindows(ownedBy ownerPID: pid_t, excluding baseline: Set<CGWindowID>) -> Set<CGWindowID> {
         newWindows(in: currentOnscreenWindows(), ownedBy: ownerPID, excluding: baseline,
                    statusWindows: currentStatusWindowIDs())
@@ -240,36 +161,6 @@ public enum ItemClicker {
 
     // MARK: - Pure logic (unit tested)
 
-    enum PressDisposition: Equatable {
-        /// Delivered (the menu may already be open); don't post another click.
-        case delivered
-        /// Explicitly unsupported; fall back to a CGEvent click.
-        case fallBackToEvent
-        /// Any other error: don't fall back (the outcome is uncertain, and an extra click could close a menu that
-        /// is already open).
-        case failed
-    }
-
-    /// Apple system items (bundle ID starting with this prefix) are always clicked with a HID CGEvent, never
-    /// AXPress. Measured in a VM on macOS 26.6: Spotlight's magnifying glass returns `.success` for AXPress but
-    /// does nothing (a real click opens Spotlight), and `.success` counts as delivered so no click follows. Other
-    /// system items (Text Input, Focus, etc.) may behave the same and can't all be verified, while HID clicks
-    /// work for every system item — so we avoid AXPress by prefix rather than maintain a list.
-    static let systemBundleIDPrefix = "com.apple."
-
-    static func acceptsAXPress(bundleID: String?) -> Bool {
-        guard let bundleID else { return true }
-        return !bundleID.hasPrefix(systemBundleIDPrefix)
-    }
-
-    static func pressDisposition(_ error: AXError) -> PressDisposition {
-        switch error {
-        case .success, .cannotComplete: .delivered
-        case .actionUnsupported, .attributeUnsupported, .noValue, .invalidUIElement, .failure: .fallBackToEvent
-        default: .failed
-        }
-    }
-
     /// Condensed info about an on-screen window (parsed from a CGWindowList dictionary).
     struct WindowInfo: Hashable, Sendable {
         var windowID: CGWindowID
@@ -331,7 +222,7 @@ public enum ItemClicker {
 
     /// How long to wait for a detected presentation before giving up (nil = wait until it closes).
     /// - Contains a menu (layer 101): nil. A menu always closes when the user clicks elsewhere; a 60-second cap
-    ///   would only close a menu the user is still using (the ⌘-drag of the move-back ends menu tracking).
+    ///   would only close a menu the user is still using (moving the item back takes the icon away from under it).
     /// - Anything else (popovers, the app's own panels): `cap`. Some popovers don't close on an outside click
     ///   (not transient, or the app never truly activated); without a cap the icon would stay in the visible
     ///   section forever.
@@ -339,19 +230,13 @@ public enum ItemClicker {
         containsMenu(presented) ? nil : cap
     }
 
-    /// Layer bound for ownership-based presentation detection: after a ⌘-drag, Control Center leaves behind a
-    /// layer-500 ghost window (37×39 in the spike) that must not count as the clicked item's presentation; menus
-    /// (101), popovers (25) and the app's own panels are all below it.
+    /// Layer bound for ownership-based presentation detection: menus (101), popovers (25) and the app's own panels are
+    /// all below it; drag images and the system's own overlays are above.
     static let ownedPresentationLayers = 0..<500
 
     /// Presentation windows newly appearing outside the baseline: layer-101 menus, or windows owned by the
-    /// clicked app with a layer within `ownedPresentationLayers` (including layer-25 popovers — on macOS 26 all
-    /// status item windows belong to Control Center, so the app's own windows are its presentations).
-    /// Status item windows (`statusWindows`) are always excluded: Control Center's own items are owned by
-    /// Control Center, and their status windows (e.g. the clicked item itself, off screen before the move and
-    /// hence not in the baseline) must not count as presentations.
-    /// Measured noise (Notification Center 21, notifications 8, other apps 3, StatusIndicator 2147483630, drag
-    /// ghost 500) is all excluded.
+    /// clicked app with a layer within `ownedPresentationLayers` (including layer-25 popovers).
+    /// Status item windows (`statusWindows`) are always excluded.
     static func presentationWindowIDs(in windows: [WindowInfo], baseline: Set<CGWindowID>,
                                       statusWindows: Set<CGWindowID>, ownerPID: pid_t?) -> Set<CGWindowID> {
         Set(windows.compactMap { window -> CGWindowID? in
@@ -437,51 +322,26 @@ public enum ItemClicker {
         return ids.prefix(Int(count)).map(CGDisplayBounds)
     }
 
-    /// A click (`kind`: left with no modifiers, right, or left with Option; clickState = 1, HID tap) at the center of the item's on-screen frame.
-    /// Posted to the HID tap rather than the session tap: Spotlight's status item ignores synthetic clicks from
-    /// the session tap (and AXPress) and only responds to HID-level events (measured in a VM on macOS 26.6;
-    /// other apps' menus / popovers open either way).
-    /// Also sets field `0x33 = windowID` (the same windowID routing ItemMover uses): measured that with
-    /// position-only routing, the click is swallowed if the point is covered by a higher-level window (e.g. the
-    /// lock screen's Shield window); with 0x33 it still reaches the target item.
-    /// Called on a background thread; the cursor is restored afterwards (and hidden meanwhile when it was elsewhere).
-    static func postClick(at point: CGPoint, windowID: CGWindowID, kind: ForwardedClick = .primary) {
-        SyntheticEventGate.posting { postClickNow(at: point, windowID: windowID, kind: kind) }
+    /// A click at `point`, posted to the HID tap rather than the session tap: Spotlight's status item ignores synthetic
+    /// clicks from the session tap and only responds to HID-level events. Called on a background thread; the pointer
+    /// goes back where it was afterwards.
+    static func postClick(at point: CGPoint, kind: ForwardedClick = .primary) {
+        SyntheticEventGate.posting { postClickNow(at: point, kind: kind) }
     }
 
-    private static func postClickNow(at point: CGPoint, windowID: CGWindowID, kind: ForwardedClick) {
+    private static func postClickNow(at point: CGPoint, kind: ForwardedClick) {
         let source = CGEventSource(stateID: .hidSystemState)
         let savedCursor = CGEvent(source: nil)?.location
-        // A click away from the pointer (closing a presentation, the click-outside fallback) warps it there and back:
-        // hidden meanwhile. A click where the pointer rests (a forwarded click) leaves it visible.
-        let concealment = CursorPlacement.hidesDuringClick(at: point, cursor: savedCursor)
-            ? CursorConcealment.begin() : nil
-        defer {
-            if let concealment {
-                concealment.end(warpingTo: savedCursor)
-            } else if let savedCursor {
-                CGWarpMouseCursorPosition(savedCursor)
-            }
-        }
-        // Send a lone mouse-up first: the windowID-routed mouse-down of a ⌘-drag move can leave the dragged item
-        // in a "pressed" state, and the first synthetic click after that only ends the state without triggering
-        // the action (known risk (a); measured in a VM: after a move, Spotlight swallows the first synthetic click
-        // no matter how long we wait, but opens once a mouse-up is sent first). Items that aren't stuck ignore
-        // this mouse-up. (The stuck state is the left button's, so a right click starts with a left mouse-up too.)
+        defer { if let savedCursor { CGWarpMouseCursorPosition(savedCursor) } }
         let (down, up) = kind.eventTypes
-        let events = [(CGEventType.leftMouseUp, CGMouseButton.left, CGEventFlags()),
-                      (down, kind.mouseButton, kind.flags), (up, kind.mouseButton, kind.flags)]
-            .compactMap { type, button, flags -> CGEvent? in
-                let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: point,
-                                    mouseButton: button)
-                event?.flags = flags
-                return event
-            }
-        // Post only if all were created, so we never send a lone mouse-down.
-        guard events.count == 3 else { return }
+        let events = [down, up].compactMap {
+            CGEvent(mouseEventSource: source, mouseType: $0, mouseCursorPosition: point, mouseButton: kind.mouseButton)
+        }
+        // Post only if both were created, so we never send a lone mouse-down.
+        guard events.count == 2 else { return }
         for e in events {
+            e.flags = []
             e.setIntegerValueField(.mouseEventClickState, value: 1)
-            if windowID != 0 { e.setIntegerValueField(ItemMover.windowIDField, value: Int64(windowID)) }
             e.post(tap: .cghidEventTap)
             usleep(30_000)
         }

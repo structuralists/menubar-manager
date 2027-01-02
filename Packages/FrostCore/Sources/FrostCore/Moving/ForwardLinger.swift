@@ -15,7 +15,7 @@ import Foundation
 ///   new presentation and, if one opens, until it closes (a menu without limit, like the forwarded click; anything else
 ///   up to `presentationCap`), then start over.
 /// - Otherwise move it back once the pointer has been away from the item for `leaveDelay`.
-/// - Never while a mouse button is held (the move back is a ⌘-drag).
+/// - Never while a mouse button is held (the user may be dragging).
 ///
 /// Interruptions (the Frost Bar reopens, Frost quits, the user is away, the layout editor opens) are the caller's: it
 /// stops consulting this and moves the item back at once. A pure state machine: the caller polls with samples.
