@@ -170,10 +170,9 @@ For each item, record: environment (model / displays / macOS version) and result
   naturally; rows are left-aligned); hover highlights an item and the name bar at the bottom shows the app name (the
   item count when nothing is hovered); hovering doesn't resize the panel; with more items than fit the screen height,
   the panel scrolls vertically.
-- [ ] **Right click / ⌥-click on a tile** (VM: FakeItems' gear `FIDual` shows a different menu per button): right-click
+- [ ] **Right click on a tile** (VM: FakeItems' gear `FIDual` shows a different menu per button): right-click
   (or Control-click) the tile: the item's *secondary* menu opens at the item (FakeItems log `dual click right`);
-  ⌥-click the tile: its primary menu with the extra "hidden option" entry (`dual click left option=true`); a plain
-  click is unchanged. VoiceOver offers "Show menu" on a tile (forwards a right click). Log: `click forward (right)`.
+  an ⌥-click arrives as a plain click. VoiceOver offers "Show menu" on a tile (forwards a right click). Log: `click forward (right)`.
 - [ ] **The item lingers after its menu closes (user report: "after clicking a hidden icon via the Frost Bar, I can't
   right-click it in the menu bar")**: click a tile, then right-click the item in the menu bar: the item stays where it
   is and (on a second right click if the first one only closed the menu) its right-click menu opens there. With the
@@ -182,24 +181,11 @@ For each item, record: environment (model / displays / macOS version) and result
   back to its original slot about 0.75 s later (`over (pointer left)`), so the snowflake is back where it was and
   clicking its usual spot opens the Frost Bar, not the forwarded item's menu.
   Reopening the Frost Bar moves it back at once (`ended early`); quitting during the linger restores it too (log
-  `deferring termination`, then a ⌘-drag back to the original anchor; relaunch: the item is in its old section). It
+  `deferring termination`; relaunch: the item is in its old section). It
   never moves while a mouse button is held.
-- [ ] **The pointer moves once on a forward and never visibly on background moves (user report: "the pointer jumps
-  to the menu bar and back")**: left-click, then right-click a tile: the pointer disappears briefly and reappears on
-  the item in the menu bar, where it stays (it never shows over the snowflake, and never goes back to the tile); the
-  item lingers while it rests there. Move the pointer away: about 0.75 s later the item moves back while the pointer
-  stays where it is, with no flash over the menu bar (log `⌘-drag … pointer away N ms`, ~60–90 ms in the VM, hidden
-  throughout). Same for layout editor drops and new-item placement. After every move, including quitting during a
-  linger, the pointer is visible. `screencapture -v -C` records the pointer.
-- [ ] **A click on the menu bar as the item moves back (known issue: "an item ended up in the wrong slot")**: forward
-  a menu item from Hidden, close its menu with a click on the desktop and click the menu bar right as the item moves
-  back, on empty space, on the snowflake, on the moved item's spot and on another item's menu (the move back
-  starts about 750–950 ms after the pointer leaves the item). The item always ends up in its exact slot. A menu the click opened stays open: the move back waits for it (log `waiting for the open menu to
-  close before the next ⌘-drag`) and happens once it closes; before, the ⌘-drag closed it about 0.4 s after it opened
-  and needed a second attempt. A ⌘-drag the click cut short that didn't take effect is retried without using up the
-  retries (log `was cut short by the user's mouse button and didn't take effect`, then `attempt 2`); if the anchor
-  move fails anyway and the item lands at its section's edge, one corrective move follows (log `is not back in its
-  slot; moving it …`).
+- [ ] **The pointer moves once on a forward**: left-click, then right-click a tile: the pointer goes to the item in the
+  menu bar and stays there; the item lingers while it rests there. Move the pointer away: about 0.75 s later the item
+  moves back while the pointer stays where it is. Layout editor drops and new-item placement never move the pointer.
 - [ ] **Snowflake click during a linger opens the Frost Bar in one click (user report: "after a right-click from the
   Frost Bar, clicking the snowflake again seems to do nothing")**: right-click (and, separately, left-click) the
   `FIDual` tile, close its menu with Esc (or leave it open), then click the snowflake once while the item still
@@ -239,7 +225,7 @@ For each item, record: environment (model / displays / macOS version) and result
   placement finishes (log `activation waits for another move to finish`), not dropped.
 - [ ] **New items while the panel is open**: launch an app that adds several new items (FakeItems with
   `FAKEITEMS_EXTRA=6`, after making macOS forget its icons) and open the Frost Bar while Frost places them: the panel stays
-  open (Frost's own ⌘-drag events don't count as outside clicks), placement stops after the current item (log
+  open (placement doesn't count as an outside click), placement stops after the current item (log
   `stopped placing new items (the Frost Bar is open)`) and continues once the panel closes.
 - [ ] **Cache first after relaunch**: with an image cache present, relaunch Frost and open the Frost Bar: the panel
   shows cached images as soon as it appears (log `loaded N item image(s) from the disk cache`, written about a second
@@ -258,12 +244,9 @@ For each item, record: environment (model / displays / macOS version) and result
   legible; check a light menu bar / Dark Mode as well. Color icons are shown as-is; only color icons whose outline is
   pure white / pure black get a faint backing plate.
 - [ ] Clicking outside the panel / Esc closes the panel.
-- [ ] Clicking a tile doesn't make the snowflake show a pressed (dark) highlight while the item is moved out and back
-  (the ⌘-drag's mouse-down lands on the snowflake; its highlight is suppressed during Frost's own moves).
 - [ ] **Known risk (a), click forwarding**: click a hidden item → the item is temporarily moved to the Visible section
   → its menu / popover opens in the right place → after the menu closes, the item moves back to its section. **Verify
-  with real third-party items** (the first synthesized click after a ⌘-drag move has been observed to be ignored), and
-  test separately: a regular menu, a popover app, and an app that shows nothing when clicked (it should move back
+  with real third-party items**, and test separately: a regular menu, a popover app, and an app that shows nothing when clicked (it should move back
   after about 1 second).
 - [ ] **Click latency**: a hidden item's menu / popover appears about 0.15–0.2 s after clicking its tile (log
   `click forward of <id>: … click <ms>`), already at the item's final position right of the snowflake (not sliding in
@@ -372,73 +355,51 @@ For each item, record: environment (model / displays / macOS version) and result
 
 ### 7.1 Multiple displays (real Mac: built-in notched display + external display)
 
-Background: every status item has one window on each display's menu bar; the **real window** (titled with its
-autosave name) is on the display with the **active menu bar**, and swaps places with the replica when another display
-is clicked / focused. Frost manages the display with the active menu bar (`MenuBarDisplayResolver`; measured by
-Frost's authors on macOS 26). This has been verified in the VM with virtual
-displays (same 30 pt height; right / left / very wide left / below); on a real Mac the two menu bars have different
-heights (39 / 30 pt), which takes the height-based path, so what needs verifying is "follows the active menu bar" and
-how click forwarding behaves on the external display.
+Background: the app manages the display with the **active menu bar**, which changes when another display is clicked or
+focused.
 
 Preparation: connect the external display, note the arrangement and each display's resolution in System Settings →
 Displays → Arrange; leave "Displays have separate Spaces" at its default (on). Logs:
-`/usr/bin/log stream --info --predicate 'subsystem == "dev.lubelski.menubar-manager"' --style compact | grep -E 'managing|icon moved|could not be told|captured|replica'`.
+`/usr/bin/log stream --info --predicate 'subsystem == "dev.lubelski.menubar-manager"' --style compact | grep -E 'managing|captured'`.
 
 - [ ] **External display on the right, built-in display active**: click the snowflake on the built-in display → the
-  Frost Bar opens below the built-in snowflake with the same number of items as with the external display unplugged,
-  and no `?` placeholder items (which appear when a replica is mistaken for an item); log
-  `managing the menu bar of display <built-in ID>`, and once settled no `could not be told apart` (or the last one is
-  `0 status window(s)`).
-- [ ] **Click the snowflake on the external display**: log `the Frost icon moved from display <built-in> to
-  <external>`, `managing the menu bar of display <external>`; the panel opens **below the external display's
-  snowflake** (right edge aligned with the snowflake, top edge at the bottom of the external menu bar), with the same
-  content as the previous step.
-  **It must open on the first click** (seen on a real Mac: the first click only switched the active menu bar): log
-  `mouse down on a Frost icon replica …`; if the system doesn't deliver the click to the button, after about 0.3 s
-  `click on the Frost icon replica on display <external> did not reach the button; handling it`, and the panel opens
-  anyway. It opens exactly once and doesn't open and immediately close (no `ignoring a late Frost icon action`
-  followed by a close). Try each once: both directions (external → built-in, built-in → external), left click /
-  right click (menu) / ⌥-click, clicking by hand (not synthesized events).
+  Frost Bar opens below the built-in snowflake with the same number of items as with the external display unplugged;
+  log `managing the menu bar of display <built-in ID>`.
+- [ ] **Click the snowflake on the external display**: log `managing the menu bar of display <external>`; the panel opens
+  **below the external display's snowflake**, with the same content as the previous step. It opens on the first click,
+  exactly once. Try both directions, and left click / right click (menu) / ⌥-click, clicking by hand.
 - [ ] **Click forwarding on the external display**: click a third-party app's menu item in the panel: the item moves
   to the right of the external snowflake and its menu opens on the **external** display; after closing, the item
   returns to the Hidden section. Also try popover items (Focus / Battery) and
   closing by clicking outside.
-- [ ] **Switch back to the built-in display**: click a window on the built-in display → log
-  `moved from <external> to <built-in>`; open the Frost Bar from the built-in display again, and the content is
+- [ ] **Switch back to the built-in display**: click a window on the built-in display → open the Frost Bar from the built-in display again, and the content is
   correct.
 - [ ] **Layout editor**: once with the built-in display active and once with the external display active
   (right-click the snowflake on the external display → "Settings…"): no duplicate items in the three sections; drag an
   item from Hidden to Visible and back, and the menu bar stays in sync.
 - [ ] **External display on the left** (drag it to the left in Arrange, top edges aligned): repeat the first four items.
-- [ ] **Known risk (c), very wide display on the left**: external display on the left with the resolution set to "More
-  Space" (wider than about 3,500 pt, e.g. 3840×2160): the built-in display's pushed-out items (from x ≈ −3,500) fall
-  within the external display's rectangle. Open the Frost Bar with the built-in display active: **none** of the
-  Hidden items are missing (older versions dropped them).
 - [ ] **Hot-plugging**: unplug the external display with the panel open → the panel closes; unplug it while it has the
   active menu bar → the log switches back to the built-in display, and the Frost Bar works normally;
   everything works again after reconnecting.
 - [ ] **First click after connecting a display**: connect the external display (or start
-  the virtual display in `testing.md`) and click its snowflake right away (within 2 s): the first click works (log `display
-  configuration changed`, then `mouse down on a Frost icon replica`).
+  the virtual display in `testing.md`) and click its snowflake right away (within 2 s): the first click works.
 - [ ] **Mirroring** (Displays → Mirror): there is only one menu bar, and behavior is the same as with a single display.
 
 ## 8. Quit, relaunch and persistence
 
 - [ ] Quit Frost (right-click menu or ⌘Q): all hidden items become visible again (the system restores them once the
-  separators are gone).
+  dividers are gone).
 - [ ] **Quit during moves**: in the layout editor drop several items quickly (moves queue up) and press ⌘Q right after
   the drops: Frost quits within about 6 s, no item is left half-dragged, no queued drop starts after the quit began
   (log `shutting down: no new move transactions`), the cursor is where it was, and no mouse button is left pressed
   (click something afterwards). Same while the Frost Bar is forwarding a click (menu open): the item moves back first.
 - [ ] Relaunch Frost: the section layout is kept (every item is still in its section); onboarding doesn't appear again.
-- [ ] Force-quit Frost (`kill -9`) and relaunch: the layout is kept, with no leftover blank separators.
+- [ ] Force-quit Frost (`kill -9`) and relaunch: the layout is kept, with no leftover blank space.
 - [ ] **Icons keep their sections** (Settings → Behavior → **Keep icons in their sections**, on by default): put a
   third-party item in Hidden, quit its app and make it come back in Always Hidden (in the VM: quit FakeItems,
   `defaults delete dev.lubelski.menubar-manager.FakeItems "NSStatusItem Preferred Position FIMenuA"`, relaunch it). Within a few seconds
   Frost moves it back to Hidden (log `moved … back to hidden: its app re-added it elsewhere`); the same happens when
-  Frost itself is launched after the app. Then ⌘-drag the item into Visible yourself (expand first) and collapse: the
-  move is kept, not reverted (log `remembering … in visible: moved by the user from hidden`), and the next relaunch of
-  the app puts it back in Visible (right of the snowflake). A drop in the layout editor is remembered the same way
+  Frost itself is launched after the app. A drop in the layout editor is remembered
   (`dropped in the layout editor`). Clicking an item in the Frost Bar (moved out and back) changes nothing. With the
   setting off, a re-added item stays where the system put it.
 - [ ] Open the Frost Bar after a relaunch / reinstall: images from the disk cache are shown directly and the menu bar
@@ -520,11 +481,10 @@ Verify with two release builds that have different version numbers and a local f
 - [ ] The updated app has no quarantine attribute (`xattr -p com.apple.quarantine /Applications/Frost.app` reports an
   error), and no Gatekeeper prompt appears at launch.
 
-## 11. macOS 27 (the accessibility backend)
+## 11. Arranging and hiding
 
 With several third-party icons running (FakeItems +
-FakeItems Demo). Compare the menu bar with Frost quit and with Frost running: on 27 there are no per-item windows, so
-compare the menu bar extras' AX frames and the pixels of the bar (`testing.md`, "What counts as proof").
+FakeItems Demo). Compare the menu bar with Frost quit and with Frost running: compare the menu bar extras' AX frames and the pixels of the bar (`testing.md`, "What counts as proof").
 
 - [ ] Launch: the log says `managing the menu bar of display …`; the snowflake appears left of the system's items and
   **both divider pairs align with the arranged section boundaries**, after narrow placement and positive own-item
@@ -539,24 +499,22 @@ compare the menu bar extras' AX frames and the pixels of the bar (`testing.md`, 
   returns to its original neighbours when the pointer leaves. Check the collapsed framebuffer afterwards.
 - [ ] Right-click, Control-click and ⌥-click a hidden tile (FakeItems' gear `FIDual`): the same move-out / linger /
   return as a plain click; a right-click or Control-click opens its *secondary* menu (`/tmp/fakeitems.log`:
-  `dual click right`), an ⌥-click arrives as a plain click (log `forwarding the option-left click as left`; `dual click left
-  option=false`, the primary menu without the extra entry): macOS 27 drops modifier flags on menu bar clicks.
+  `dual click right`), an ⌥-click arrives as a plain click (`dual click left option=false`): macOS 27 drops modifier flags on menu bar clicks.
 - [ ] Settings → Layout: the three bands hold **the arrangement**, not something read from the bar; with nothing
   arranged yet every icon is in Visible and the footer explains that macOS decides how many icons the menu bar shows.
-  Drag a tile into Hidden: the icon really moves in the menu bar (log: `direct ⌘-drag … verified against the order the
-  menu bar reports`), and the band keeps it after closing and reopening the editor and after relaunching Frost.
+  Drag a tile into Hidden: the icon really moves in the menu bar (check it on a screenshot), and the band keeps it after closing and reopening the editor and after relaunching Frost.
 - [ ] A drop into an empty band is not reported as a failure when the icon did move (the destination is one of Frost's
   own dividers, an invisible 8 pt line: "on the divider's hidden side" counts as reached).
 - [ ] **A new app's icons go to Hidden**: launch an app whose icons the bar never had (FakeItemsB on a
   Mac where it never ran): the bar reveals once (log `checking 2 item(s) that appeared (2 new)`), each icon is
-  ⌘-dragged out of the Always Hidden band (`new item … goes in hidden: moved out of alwaysHidden`), the collapsed
+  moved out of the Always Hidden band (`new item … goes in hidden: moved out of alwaysHidden`), the collapsed
   framebuffer doesn't draw them and the Frost Bar lists them under Hidden. Relaunching the app then logs `(0 new)` and
-  moves nothing. After an upgrade from 0.4.2, the first launch logs `new icons are placed from now on: N icon(s) count
+  moves nothing. The very first launch logs `new icons are placed from now on: N icon(s) count
   as seen` and moves nothing; the next launch doesn't log it again.
 - [ ] **Relaunched icons go back into their arranged sections** (Behavior → Keep icons in their sections on): arrange
   one FakeItems icon in Visible, one in Hidden and one in Always Hidden, close the editor, then quit and relaunch
   FakeItems. About 1.5 s after the icons reappear the bar reveals once
-  (log: `checking … arranged item(s) that appeared`), every icon the system put in another band is ⌘-dragged back
+  (log: `checking … arranged item(s) that appeared`), every icon the system put in another band is moved back
   (`moved … back to <section> …: its app re-added it …`), and the bar collapses. In the collapsed framebuffer the
   Visible icon is drawn, the Hidden and Always Hidden ones are not; the Frost Bar lists the Hidden one and ⌥ the
   Always Hidden one. An icon already in its band is not moved. Turn the setting off and repeat: nothing moves.
@@ -566,18 +524,16 @@ compare the menu bar extras' AX frames and the pixels of the bar (`testing.md`, 
   Hidden icons). A never-arranged icon (a new app) at the far left is left alone and doesn't move the dividers either.
 - [ ] A login burst: quit and relaunch FakeItems and FakeItems B together: one reveal checks both. With the mouse button
   held, the Frost Bar open or a menu open, the check waits and runs afterwards.
-- [ ] Behavior and About are the macOS 26 windows; Check for Updates… works.
+- [ ] Check for Updates… works.
 - [ ] English and Simplified Chinese, Light and Dark Mode.
 
-## 12. A macOS version without a backend (notice only)
+## 12. An unsupported macOS version (notice only)
 
-For any macOS version Frost has no backend for (`PlatformSupport.backend` returns `.noticeOnly`: everything that is
-not 26 or 27 until it has been measured). Exercise it with a
-debug build and `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`).
+For any macOS version but 27 (`PlatformSupport.isMenuBarSupported`). Exercise it with a debug build and `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`).
 
 - [ ] Launch: the log says `macOS <version> isn't supported: leaving the menu bar alone (snowflake only)` once; there
   are no `managing the menu bar` / Frost Bar warm-up lines.
-- [ ] Only the snowflake is added to the menu bar: no Frost separators, and every other icon keeps its order (the same
+- [ ] Only the snowflake is added to the menu bar: no dividers, and every other icon keeps its order (the same
   as with Frost quit, plus the snowflake). Nothing expands, collapses or moves at any time, also with Settings open.
 - [ ] A left click and a right click on the snowflake both show its menu: a disabled first item "This version of macOS
   isn't supported yet" with "Frost can't hide icons on macOS <version>. An update is on the way." below it, then Settings…,
@@ -588,29 +544,25 @@ debug build and `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`).
 - [ ] First launch (`defaults delete dev.lubelski.menubar-manager`): no onboarding window; `hasCompletedOnboarding` stays unset, so
   a release that supports this macOS still runs onboarding.
 - [ ] Check for Updates… (menu and About) works, and so do automatic checks.
-- [ ] Upgrade: install the previous release first, launch it so it creates its separators, quit, then install this
-  build over it: the separators are gone, the icons are in the same order as with Frost quit, no crash. Their saved `NSStatusItem Preferred Position` values stay in the defaults.
 - [ ] English and Simplified Chinese, Light and Dark Mode.
 
 ## Known limitations
 
-- A macOS version Frost has no backend for isn't supported yet: Frost only shows the snowflake with a notice there
-  (section 12, and [`macos-behavior.md`](macos-behavior.md), "macOS 27").
-- On macOS 27 Frost cannot tell which icons the menu bar drops: how many leave it depends on what is in your bar, so
+- Only macOS 27 is supported: on other versions the app only shows its icon with a notice (section 12).
+- Frost cannot tell which icons the menu bar drops: how many leave it depends on what is in your bar, so
   the Frost Bar lists the Hidden section you configured, without claiming physical visibility from AX. The
   layout editor's sections are the arrangement you set there. Forwarding visibly reveals the bar twice to move an
   item out and return it.
-- On macOS 27, keeping a relaunched icon in its section visibly reveals the bar once to read where the system put it
+- Keeping a relaunched icon in its section visibly reveals the bar once to read where the system put it
   (only when an icon you arranged appears, and only while nobody is using the menu bar). Each icon is checked once per
   appearance: one that the app hides and shows again with the same process isn't checked again. An icon whose identity
   is shared with another of its app's icons waits until it is unique. A ⌘-drag you make in the menu bar itself is not
-  recorded on 27 (the sections are what you set in Layout), so the next relaunch puts that icon back where Layout has it.
+  recorded (the sections are what you set in Layout), so the next relaunch puts that icon back where Layout has it.
 
 - Without Screen Recording, an icon's identity comes from its AX attributes. An app whose icons have neither an AX
   identifier nor a description (or help) is identified by the order in which it created them; one whose icon's
   description changes all the time (e.g. it includes a live value) gets a new identity whenever it changes, so after a
-  relaunch its section may not be restored. With Screen Recording, the window title last seen with an identity lets
-  Frost follow such changes.
+  relaunch its section may not be restored.
 
 - The image cache is keyed by the system's light / dark appearance (`NSApp.effectiveAppearance`), not by the menu bar
   brightness that the wallpaper determines: in Light Mode with a dark wallpaper, white glyphs are cached, but still
@@ -619,14 +571,8 @@ debug build and `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`).
 - The pictures in the Frost Bar are saved ones: a counter in it can be out of date until its menu is opened from the
   bar, or the layout editor is.
 
-- Multiple displays have only been verified with virtual displays in the VM (same 30 pt height; right / left / very
-  wide left / below; Frost Bar, click forwarding and layout editor moves with the active menu bar on the
-  secondary display). For a real Mac (39 pt notched display + 30 pt external display), see 7.1.
-  Other cases: if the user happens to click another display during a move (the active menu bar changes displays and
-  all real windows swap places), that move may fail and is retried / moved back later by the existing mechanisms;
-  three or more displays in the same row with the same height are covered only by unit tests; when an app's item has
-  different widths on two displays, Frost relies on "end-to-end adjacency", falling back to geometry when that is
-  inconclusive (log `could not be told apart`).
+- Multiple displays have only been verified with virtual displays. For a real Mac with a notched and an external display,
+  see 7.1.
 - Popups opened through the Frost Bar that don't close on an outside click: transient popovers of apps that only use
   cooperative activation are solved by the activation hand-off (verified in the VM). Remaining cases: when the
   hand-off doesn't apply (Frost's Settings window is open while Frost isn't frontmost, or the target app can't be
@@ -644,6 +590,4 @@ debug build and `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`).
   the section's boundary (right end of Hidden / Always Hidden, right of the snowflake in Visible); only an icon Frost
   itself had moved out when it quit (for a click in the Frost Bar) goes back next to its old neighbours. Icons are recognized
   by app and status item name; when several current items of an app share a name, Frost neither remembers nor
-  restores them. A ⌘-drag in the menu bar is noticed at the next scan (e.g. when the menu bar collapses); if Frost
-  quits before that, the next launch may move the icon back to its previous section. Moves made while Frost isn't
-  running are treated the same way.
+  restores them.

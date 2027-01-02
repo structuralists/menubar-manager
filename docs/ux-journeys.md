@@ -218,10 +218,9 @@ before. When you fix a finding, add it to "Watch for" so the next run checks it.
 
 **Watch for:**
 - Permissions asked again (expected only when the signing identity changes).
-- Icons moving sections after the upgrade, including icons with live numbers in their tooltip or description
-  (their identity keys changed format).
+- Icons moving sections after the upgrade.
 
-### J11. macOS 27 (the accessibility backend)
+### J11. Arranging icons and opening them
 
 **Start:** once fresh, once upgrading over a release that arranged a layout.
 
@@ -248,15 +247,14 @@ before. When you fix a finding, add it to "Watch for" so the next run checks it.
 - The pointer staying over the panel's old position, returning while the pointer is on the moved icon, or a failed
   return losing its persisted record.
 - Stale collapsed AX frames changing tile order, or a negative hit being treated as proof that an icon is hidden.
-- The macOS 26 1 pt constraint trick reappearing in a macOS 27 divider's resize callback.
 - A relaunched icon left drawn although Layout has it in Hidden, or missing from the bar and the Frost Bar although
   Layout has it in Visible; a reveal that repeats every few seconds; the Hidden divider dragged to the far left after
   Frost's launch.
 
-### J12. A macOS version without a backend (notice only)
+### J12. An unsupported macOS version (notice only)
 
-**Start:** a debug build with `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`). The case is any macOS version Frost has no backend for; the
-flag is how it is reached today, since macOS 27 has one.
+**Start:** a debug build with `MENUBAR_MANAGER_TEST_UNSUPPORTED_OS=1` (`testing.md`). The case is any macOS version but 27; the
+flag is how it is reached on 27.
 
 1. Launch Frost: nothing in the menu bar moves; only the snowflake appears. No onboarding.
 2. Click the snowflake (left, then right): the menu says this version of macOS isn't supported yet and that an update
